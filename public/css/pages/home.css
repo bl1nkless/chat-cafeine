@@ -1,8 +1,85 @@
 /* Accueil — uniquement ce qui lui est propre */
+
+/* Barre d'accès rapide aux rubriques sous le bandeau d'ouverture */
+.quickbar { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); }
+.quickbar__in {
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  padding: 12px var(--pad); scroll-padding: 0 var(--pad);
+}
+.quickbar__in::-webkit-scrollbar { display: none; }
+.quickbar a {
+  flex: none; display: inline-flex; align-items: center; gap: 7px;
+  min-height: 38px; padding: 6px 14px; border-radius: 999px;
+  background: var(--bg); border: 1px solid var(--line-strong);
+  font: 600 var(--fs-sm)/1 var(--f-sans); color: var(--ink);
+  transition: background-color .2s, border-color .2s, color .2s, transform .14s;
+}
+.quickbar a:active { transform: scale(.97); }
+.quickbar a:hover { background: var(--accent); border-color: var(--accent); color: #fff8ef; }
+.quickbar a span {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px;
+  border-radius: 999px; background: var(--bg-alt); color: var(--caramel-ink);
+  font: 700 11.5px/1 var(--f-sans); transition: background-color .2s, color .2s;
+}
+.quickbar a:hover span { background: rgba(255, 248, 239, .18); color: #fff8ef; }
+
+/* Vitrine des gâteaux sur commande (swipeable mobile / 4 colonnes desktop) */
+.hcake-rail {
+  display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  margin: 0 calc(-1 * var(--pad)); padding: 2px var(--pad) 8px; scroll-padding: 0 var(--pad);
+}
+.hcake-rail::-webkit-scrollbar { display: none; }
+.hcake {
+  flex: 0 0 68%; scroll-snap-align: start; display: flex;
+  border-radius: 130px 130px 18px 18px / 96px 96px 18px 18px;
+  overflow: hidden; background: var(--lab); color: var(--lab-text);
+  box-shadow: var(--ring);
+  transition: transform .24s cubic-bezier(.22, 1, .36, 1), box-shadow .24s ease;
+}
+.hcake:active { transform: scale(.98); }
+.hcake__link { display: flex; flex-direction: column; width: 100%; color: inherit; }
+.hcake__img { aspect-ratio: 1 / 1; overflow: hidden; background: var(--surface); }
+.hcake__img img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease; }
+.hcake:hover .hcake__img img { transform: scale(1.05); }
+.hcake__body {
+  position: relative; flex: 1; margin-top: -20px; padding: 18px 14px 16px;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  background: var(--lab); border-radius: 50% 50% 0 0 / 22px 22px 0 0;
+}
+.hcake__badge { font-size: var(--fs-xs); font-weight: 600; opacity: .88; }
+.hcake__name { font: 700 18px/1.15 var(--f-display); color: inherit; margin-top: 6px; }
+.hcake__note { font-size: var(--fs-xs); line-height: 1.35; opacity: .88; margin: 5px 0 12px; }
+.hcake__cta {
+  display: inline-grid; place-items: center; min-height: 36px; padding: 0 16px; margin-top: auto;
+  border-radius: 999px; background: var(--accent); color: #fff8ef;
+  font: 600 13px/1 var(--f-sans); transition: background-color .2s;
+}
+.hcake:hover .hcake__cta { background: var(--accent-hover); }
+
 .split--visit .split__media { position: relative; }
 .h-visit__cat { position: absolute; z-index: 2; left: 4%; bottom: 6%; width: 22%; max-width: 150px; pointer-events: none; }
 
+@media (max-width: 479.98px) {
+  .page-home .hero .btn-row { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .page-home .hero .btn-row .btn { width: 100%; }
+}
+
+@media (min-width: 640px) and (max-width: 959.98px) {
+  .quickbar__in { justify-content: center; }
+  .hcake { flex: 0 0 38%; }
+}
+
 @media (min-width: 960px) {
+  .page-home .hero__img, .page-home .hero__img img { object-position: right center; }
+  .quickbar__in { justify-content: center; gap: 12u; padding: 14u var(--pad); }
+  .quickbar a { min-height: max(38px, 42u); padding: 6u 18u; }
+  .hcake-rail { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); overflow: visible; margin: 0; padding: 0; }
+  .hcake { flex: none; border-radius: 170u 170u 18u 18u / 130u 130u 18u 18u; }
+  .hcake__body { margin-top: -24u; padding: 22u 16u 20u; border-radius: 50% 50% 0 0 / 26u 26u 0 0; }
+  .hcake__name { font-size: var(--fs-h3); }
+  .hcake__cta { margin-top: auto; }
+  .hcake__note { margin-bottom: 14u; }
+
   .split--story { background: linear-gradient(180deg, var(--bg), var(--bg-alt)); margin-bottom: 0; }
   .split--visit .split__media { -webkit-mask: none; mask: none; }
   .split--visit .split__img { -webkit-mask: var(--curve-l) 0 0 / 100% 100%; mask: var(--curve-l) 0 0 / 100% 100%; }

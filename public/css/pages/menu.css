@@ -11,6 +11,13 @@
 .cats small { font-size: .85em; font-weight: 500; opacity: .7; }
 .sec--menu { scroll-margin-top: calc(var(--hdr-h) + 64px); }
 
+.menu-tip {
+  margin-top: 16px; padding: 12px 16px; border-radius: var(--radius-sm);
+  background: var(--bg-alt); border-left: 3px solid var(--caramel);
+  font-size: var(--fs-sm); color: var(--text); line-height: 1.45;
+}
+.menu-tip strong { color: var(--ink); }
+
 .menu-custom {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px;
   margin-top: 22px; padding: 18px 20px; border-radius: var(--radius);

@@ -35,6 +35,9 @@
 .buy__wa { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 8px; font-weight: 600; font-size: var(--fs-sm); color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
 .buy__wa:hover { text-decoration-color: var(--ink); }
 .buy__wa .i { width: 20px; height: 20px; color: #25a244; }
+.buy__cake-link { margin-top: 8px; font-size: var(--fs-sm); }
+.buy__cake-link a { display: inline-flex; align-items: center; min-height: 36px; font-weight: 600; color: var(--caramel-ink); text-decoration: underline; text-underline-offset: 4px; }
+.buy__cake-link a:hover { color: var(--ink); }
 
 /* ---------- Ingrédients ---------- */
 .ingr { display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) 6px; scroll-padding: 0 var(--pad); }

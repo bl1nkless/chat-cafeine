@@ -369,11 +369,15 @@
     const picker = $('[data-model-picker]', cakeForm);
     const radios = $$('input[name="cake"]', cakeForm);
     if (isCustom) {
-      const customRadio = radios.find((r) => /sur mesure|autres/i.test(r.value)) || radios[0];
+      const customRadio = radios.find((r) => r.dataset.id === 'custom' || /sur mesure|autres/i.test(r.value)) || radios[radios.length - 1];
       if (customRadio) customRadio.checked = true;
       if (picker) picker.hidden = false;
     } else if (modelOrCustom) {
-      const match = radios.find((r) => r.value.toLowerCase() === modelOrCustom.toLowerCase()) || radios[0];
+      const q = String(modelOrCustom).trim().toLowerCase();
+      const match = radios.find((r) => (r.dataset.id || '').toLowerCase() === q)
+        || radios.find((r) => r.value.toLowerCase() === q)
+        || radios.find((r) => r.value.toLowerCase().includes(q) || q.includes((r.dataset.id || '___').toLowerCase()))
+        || radios[0];
       if (match) match.checked = true;
       if (picker) picker.hidden = false;
     }
@@ -412,11 +416,11 @@
   function readCakeState() {
     const modelEl = cakeForm.querySelector('input[name="cake"]:checked');
     const sizeEl = cakeForm.querySelector('input[name="servings"]:checked');
-    const basePrice = Number(modelEl?.dataset.basePrice) || 35;
+    const basePrice = Number(modelEl?.dataset.basePrice) || 0;
     const mult = sizeEl?.dataset.mult ? Number(sizeEl.dataset.mult) : null;
     const minDays = Math.max(Number(modelEl?.dataset.minDays) || 3, Number(sizeEl?.dataset.minDays) || 3);
-    const estNum = mult ? Math.round(basePrice * mult) : null;
-    const estimate = estNum ? `À partir de ${estNum} €` : 'Sur devis';
+    const estNum = basePrice > 0 && mult ? Math.round(basePrice * mult) : null;
+    const estimate = estNum ? `À partir de ${estNum} €` : 'Tarif sur WhatsApp';
     const options = $$('input[name="options"]:checked', cakeForm).map((el) => el.value);
     const allergies = $$('input[name="allergies"]:checked', cakeForm).map((el) => el.value);
     const flavor = cakeForm.flavor?.value || '';
@@ -447,7 +451,8 @@
       const em = lbl.querySelector('[data-size-price]');
       if (!em) return;
       const m = inp.dataset.mult ? Number(inp.dataset.mult) : null;
-      em.textContent = m ? `~${Math.round(st.basePrice * m)} €` : 'Sur devis';
+      const days = Math.max(st.basePrice ? 3 : 3, Number(inp.dataset.minDays) || 3);
+      em.textContent = st.basePrice > 0 && m ? `~${Math.round(st.basePrice * m)} €` : `Min. ${days} jours`;
     });
 
     const cakeDateIn = $('[data-cake-date]', cakeForm);
@@ -472,7 +477,7 @@
     if (recapTextEl) {
       const parts = [`${cur.cake} · ${cur.servings}`];
       if (cur.options.length) parts.push(cur.options.join(', '));
-      if (cur.flavor && cur.flavor !== 'Selon la recette du chef') parts.push(`Note ${cur.flavor.toLowerCase()}`);
+      if (cur.flavor && !/^(recette originale|selon la recette du chef)$/i.test(cur.flavor)) parts.push(cur.flavor);
       if (cur.inscription) parts.push(`Inscription : « ${cur.inscription} »`);
       if (cur.allergies.length) parts.push(cur.allergies.join(', '));
       if (cur.eventDate) parts.push(`Retrait le ${fmtFrDate(cur.eventDate)}${cur.eventSlot ? ' · ' + cur.eventSlot : ''}`);
@@ -504,11 +509,11 @@
         cakeDateIn?.focus(); return;
       }
       const lines = [
-        `Bonjour ${CC.siteName || 'Chat Caféiné'} ! Je souhaite commander un gâteau sur mesure :`,
+        `Bonjour ${CC.siteName || 'Chat Caféiné'} ! Je souhaite commander un gâteau :`,
         `• Modèle : ${st.cake}`,
-        `• Taille : ${st.servings} (${st.estimate})`,
-        st.options.length ? `• À mon goût : ${st.options.join(', ')}` : '',
-        st.flavor && st.flavor !== 'Selon la recette du chef' ? `• Note aromatique : ${st.flavor}` : '',
+        `• Format : ${st.servings}${st.basePrice > 0 ? ` (${st.estimate})` : ''}`,
+        st.options.length ? `• Préférences : ${st.options.join(', ')}` : '',
+        st.flavor && !/^(recette originale|selon la recette du chef)$/i.test(st.flavor) ? `• Variante / note : ${st.flavor}` : '',
         st.inscription ? `• Inscription : « ${st.inscription} »` : '',
         st.allergies.length ? `• Précautions : ${st.allergies.join(', ')}` : '',
         `• Retrait souhaité : ${fmtFrDate(st.eventDate)}${st.eventSlot ? ' (' + st.eventSlot + ')' : ''}`,

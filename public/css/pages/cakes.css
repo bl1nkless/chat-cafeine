@@ -178,7 +178,8 @@
 
 /* Tablette & Desktop pour la modale + grille */
 @media (min-width: 640px) {
-  .cakes { grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .cakes { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; }
+  .cake { flex: 0 0 calc((100% - 40px) / 3); }
   .size-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .custom-cta { grid-template-columns: 1fr auto; align-items: center; padding: 26px 28px; }
   .custom-cta__cat { right: 24px; top: -54px; width: 82px; }
@@ -203,8 +204,8 @@
 }
 
 @media (min-width: 960px) {
-  .cakes { grid-template-columns: repeat(3, 1fr); gap: 36u 40u; padding: 0 60u; }
-  .cake { min-height: 0; height: 520u; border-radius: 190u 190u 18u 18u; }
+  .cakes { display: flex; flex-wrap: wrap; justify-content: center; gap: 36u 40u; padding: 0 60u; }
+  .cake { flex: 0 0 calc((100% - 80u) / 3); min-height: 0; height: 520u; border-radius: 190u 190u 18u 18u; }
   .cake__img { aspect-ratio: auto; height: 340u; flex: none; }
   .cake__label { position: absolute; left: 0; right: 0; bottom: 0; top: auto; margin-top: 0; height: 220u; padding: 28u 16u 22u; border-radius: 50% 50% 0 0 / 34% 34% 0 0; }
   .cake__label .t-h3 { font-size: var(--fs-h3); }
