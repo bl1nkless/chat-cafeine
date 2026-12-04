@@ -11,7 +11,7 @@
     top: 0;
     width: 0;
     height: 0;
-    z-index: 40;
+    z-index: 35;
     pointer-events: none;
     user-select: none;
   }
@@ -36,10 +36,10 @@
 
   .gc__hit {
     position: absolute;
-    left: -44px;
-    top: -86px;
-    width: 88px;
-    height: 86px;
+    left: -36px;
+    top: -78px;
+    width: 72px;
+    height: 74px;
     pointer-events: auto;
     cursor: pointer;
     border-radius: 50%;

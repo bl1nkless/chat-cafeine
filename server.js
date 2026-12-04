@@ -16,9 +16,9 @@ const COOKIE = 'cc_admin';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.avif': 'image/avif',
-  '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.webp': 'image/webp',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon', '.avif': 'image/avif', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 
 // Feuilles de style : public/css/*.css puis public/css/pages/*.css, assemblées en un seul /css/site.css.
@@ -45,31 +45,47 @@ function serveCss(req, res) {
   send(res, 200, body, { 'Content-Type': MIME['.css'], ETag: etag, 'Cache-Control': 'no-cache' });
 }
 
-function send(res, status, body, headers = {}) {
-  res.writeHead(status, { 'X-Content-Type-Options': 'nosniff', ...headers });
+function send(res, status, body, headers = {}, req = null) {
+  const sec = {
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  };
+  if (req && req.headers['x-forwarded-proto'] === 'https') {
+    sec['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
+  }
+  res.writeHead(status, { ...sec, ...headers });
   res.end(body);
 }
-function json(res, status, data) {
-  send(res, status, JSON.stringify(data), { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+function json(res, status, data, req = null) {
+  send(res, status, JSON.stringify(data), { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' }, req);
 }
-function html(res, status, body) {
-  send(res, status, body, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', 'X-Frame-Options': 'SAMEORIGIN' });
+function html(res, status, body, req = null) {
+  send(res, status, body, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', 'X-Frame-Options': 'SAMEORIGIN' }, req);
+}
+
+function safeDecode(str) {
+  try { return decodeURIComponent(str); } catch { return null; }
 }
 
 function serveFile(req, res, root, rel) {
-  const file = path.normalize(path.join(root, rel));
-  if (!file.startsWith(root)) return false;
+  const base = path.resolve(root);
+  const file = path.resolve(base, rel.replace(/^\/+/, ''));
+  if (!file.startsWith(base + path.sep)) return false;
   let stat;
   try { stat = fs.statSync(file); } catch { return false; }
   if (!stat.isFile()) return false;
   const ext = path.extname(file).toLowerCase();
   const type = MIME[ext] || 'application/octet-stream';
   const etag = '"' + stat.size.toString(36) + '-' + Math.floor(stat.mtimeMs).toString(36) + '"';
-  if (req.headers['if-none-match'] === etag) { send(res, 304, ''); return true; }
+  if (req.headers['if-none-match'] === etag) { send(res, 304, '', {}, req); return true; }
+  const isFont = /\/fonts\//.test(file);
   const isAsset = /\/(img|uploads)\//.test(file);
-  const headers = { 'Content-Type': type, ETag: etag, 'Cache-Control': isAsset ? 'public, max-age=604800' : 'no-cache' };
+  const cache = isFont ? 'public, max-age=31536000, immutable' : isAsset ? 'public, max-age=604800' : 'no-cache';
+  const headers = { 'Content-Type': type, ETag: etag, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' };
   if (ext === '.svg') headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'";
   res.writeHead(200, headers);
+  if (req.method === 'HEAD') { res.end(); return true; }
   fs.createReadStream(file).pipe(res);
   return true;
 }
@@ -106,24 +122,75 @@ const hits = new Map();
 function rateLimited(req, key, max = 12, windowMs = 36e5) {
   const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
   const k = key + ':' + ip; const now = Date.now();
+  if (hits.size > 1000) {
+    for (const [hk, list] of hits) {
+      const fresh = list.filter((t) => now - t < 36e5);
+      if (fresh.length) hits.set(hk, fresh); else hits.delete(hk);
+    }
+  }
   const arr = (hits.get(k) || []).filter((t) => now - t < windowMs);
   arr.push(now); hits.set(k, arr);
   return arr.length > max;
 }
 
 const clean = (v, max = 500) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max);
-const validPhone = (v) => /^[+()\d\s.-]{6,25}$/.test(v);
+const validPhone = (v) => /^[+()\d\s.-]{6,25}$/.test(v) && v.replace(/\D/g, '').length >= 9;
 const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const euro = (n) => n.toFixed(2).replace('.', ',') + ' €';
 
+const toMin = (s) => { const [h, m] = String(s || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
+function parisNowParts() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { iso: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
+}
+function validatePickup(dateStr, timeStr, s = {}) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return 'Choisissez un jour de retrait valide.';
+  if (!/^\d{2}:\d{2}$/.test(timeStr)) return 'Choisissez un créneau horaire disponible.';
+  const [y, mo, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, mo - 1, d, 12, 0));
+  if (Number.isNaN(dt.getTime()) || dt.toISOString().slice(0, 10) !== dateStr) return 'Date de retrait invalide.';
+  const now = parisNowParts();
+  if (dateStr < now.iso) return 'La date de retrait ne peut pas être dans le passé.';
+  const maxDt = new Date(Date.now() + 62 * 864e5);
+  if (dt.getTime() > maxDt.getTime()) return 'Merci de choisir une date dans les 60 prochains jours.';
+  const openDays = Array.isArray(s.openDays) && s.openDays.length ? s.openDays : [1, 2, 3, 4, 5, 6];
+  if (!openDays.includes(dt.getUTCDay())) return 'Le café est fermé ce jour-là. Choisissez un autre jour.';
+  const tMin = toMin(timeStr);
+  const from = toMin(s.openFrom || '09:00'), to = toMin(s.openTo || '18:30');
+  if (tMin < from || tMin > to - 15) return 'Ce créneau est en dehors des horaires d’ouverture.';
+  if (dateStr === now.iso && tMin < now.min + 30) return 'Ce créneau est trop proche. Choisissez une heure ultérieure.';
+  return '';
+}
+
+function validateCakeDate(dateStr, minDays = 3, s = {}) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return 'Choisissez une date de retrait valide.';
+  const [y, mo, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, mo - 1, d, 12, 0));
+  if (Number.isNaN(dt.getTime()) || dt.toISOString().slice(0, 10) !== dateStr) return 'Date de retrait invalide.';
+  const now = parisNowParts();
+  const [ny, nmo, nd] = now.iso.split('-').map(Number);
+  const minDt = new Date(Date.UTC(ny, nmo - 1, nd + Math.max(1, Math.min(14, Number(minDays) || 3)), 12, 0));
+  if (dt.getTime() < minDt.getTime()) return `Merci de prévoir au moins ${minDays} jours de préparation pour ce gâteau.`;
+  const maxDt = new Date(Date.now() + 185 * 864e5);
+  if (dt.getTime() > maxDt.getTime()) return 'Merci de choisir une date dans les 6 prochains mois.';
+  const openDays = Array.isArray(s.openDays) && s.openDays.length ? s.openDays : [1, 2, 3, 4, 5, 6];
+  if (!openDays.includes(dt.getUTCDay())) return 'Le café est fermé ce jour-là. Choisissez un jour du lundi au samedi.';
+  return '';
+}
+
 async function notify(text) {
   const s = store.getContent().settings;
-  if (!s.telegramToken || !s.telegramChatId) return;
+  const token = process.env.TELEGRAM_TOKEN || s.telegramToken;
+  const chatId = process.env.TELEGRAM_CHAT_ID || s.telegramChatId;
+  if (!token || !chatId) return;
   try {
-    await fetch(`https://api.telegram.org/bot${s.telegramToken}/sendMessage`, {
+    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: s.telegramChatId, text }),
-      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ chat_id: chatId, text }),
+      signal: AbortSignal.timeout(5000),
     });
   } catch (e) { console.warn('Telegram:', e.message); }
 }
@@ -144,6 +211,9 @@ async function apiPublic(req, res, url) {
     const name = clean(body.name, 80), phone = clean(body.phone, 30);
     if (!name) return json(res, 400, { error: 'Indiquez votre nom.' });
     if (!validPhone(phone)) return json(res, 400, { error: 'Indiquez un numéro de téléphone valide.' });
+    const pickupDate = clean(body.pickupDate, 20), pickupTime = clean(body.pickupTime, 10);
+    const pickupErr = validatePickup(pickupDate, pickupTime, c.settings);
+    if (pickupErr) return json(res, 400, { error: pickupErr });
     const items = [];
     for (const it of Array.isArray(body.items) ? body.items.slice(0, 50) : []) {
       const prod = c.products.find((p) => p.id === it.id && p.visible !== false);
@@ -154,21 +224,54 @@ async function apiPublic(req, res, url) {
     const total = Math.round(items.reduce((s, i) => s + i.price * i.qty, 0) * 100) / 100;
     const order = store.add('orders', {
       name, phone, items, total,
-      pickupDate: clean(body.pickupDate, 20), pickupTime: clean(body.pickupTime, 10), note: clean(body.note, 600),
+      pickupDate, pickupTime, note: clean(body.note, 600),
     });
-    notify(`🛍 Nouvelle commande n°${order.number}\n${name} — ${phone}\nRetrait : ${order.pickupDate || '?'} ${order.pickupTime || ''}\n` +
+    await notify(`🛍 Nouvelle commande n°${order.number}\n${name} — ${phone}\nRetrait : ${order.pickupDate || '?'} ${order.pickupTime || ''}\n` +
       items.map((i) => `• ${i.qty} × ${i.name} (${euro(i.price)})`).join('\n') + `\nTotal : ${euro(total)}` + (order.note ? `\nNote : ${order.note}` : ''));
-    return json(res, 200, { ok: true, number: order.number, total });
+    return json(res, 200, { ok: true, number: order.number, total, pickupDate, pickupTime });
   }
 
   if (url.pathname === '/api/cakes') {
     if (rateLimited(req, 'cake')) return json(res, 429, { error: 'Trop de demandes envoyées. Réessayez plus tard.' });
+    const c = store.getContent();
     const name = clean(body.name, 80), phone = clean(body.phone, 30), request = clean(body.request, 2000);
+    const cake = clean(body.cake, 100);
+    const servings = clean(body.servings, 40);
+    const flavor = clean(body.flavor, 80);
+    const inscription = clean(body.inscription, 50);
+    const eventDate = clean(body.eventDate, 20);
+    const eventSlot = clean(body.eventSlot, 60);
+    const estimate = clean(body.estimate, 60);
+    const options = Array.isArray(body.options) ? body.options.slice(0, 10).map((x) => clean(x, 60)).filter(Boolean) : [];
+    const allergies = Array.isArray(body.allergies) ? body.allergies.slice(0, 10).map((x) => clean(x, 60)).filter(Boolean) : [];
     if (!name) return json(res, 400, { error: 'Indiquez votre nom.' });
     if (!validPhone(phone)) return json(res, 400, { error: 'Indiquez un numéro de téléphone valide.' });
-    if (request.length < 3) return json(res, 400, { error: 'Décrivez votre demande.' });
-    const rec = store.add('cakes', { name, phone, request, cake: clean(body.cake, 100) });
-    notify(`🎂 Demande de gâteau n°${rec.number}\n${name} — ${phone}\n${rec.cake ? 'Modèle : ' + rec.cake + '\n' : ''}${request}`);
+    // Calcule le délai minimum côté serveur selon le modèle et le nombre de parts choisis.
+    const cfgItem = (c.cakes?.items || []).find((x) => String(x.title || '').replace(/\s*\n\s*/g, ' ') === cake);
+    const cfgSize = (c.cakes?.sizes || []).find((x) => x.label === servings);
+    const reqMinDays = Math.max(Number(cfgItem?.minDays) || 3, Number(cfgSize?.minDays) || 3);
+    if (eventDate) {
+      const dateErr = validateCakeDate(eventDate, reqMinDays, c.settings);
+      if (dateErr) return json(res, 400, { error: dateErr });
+    } else if (!servings && request.length < 3) {
+      return json(res, 400, { error: 'Décrivez votre demande.' });
+    }
+    const rec = store.add('cakes', {
+      name, phone, cake, servings, flavor, options, allergies, inscription, eventDate, eventSlot, estimate, request,
+    });
+    const lines = [
+      `🎂 Demande de gâteau n°${rec.number}`,
+      `${name} — ${phone}`,
+      cake ? `Modèle : ${cake}${servings ? ' (' + servings + ')' : ''}` : '',
+      estimate ? `Estimation : ${estimate}` : '',
+      options.length ? `Préférences : ${options.join(', ')}` : '',
+      flavor && flavor !== 'Selon la recette du chef' ? `Note : ${flavor}` : '',
+      inscription ? `Inscription : « ${inscription} »` : '',
+      allergies.length ? `Précautions : ${allergies.join(', ')}` : '',
+      eventDate ? `Retrait souhaité : ${eventDate}${eventSlot ? ' · ' + eventSlot : ''}` : '',
+      request ? `Précisions : ${request}` : '',
+    ].filter(Boolean);
+    await notify(lines.join('\n'));
     return json(res, 200, { ok: true, number: rec.number });
   }
 
@@ -180,7 +283,7 @@ async function apiPublic(req, res, url) {
     if (phone && !validPhone(phone)) return json(res, 400, { error: 'Le numéro de téléphone n’est pas valide.' });
     if (message.length < 3) return json(res, 400, { error: 'Écrivez votre message.' });
     const rec = store.add('messages', { name, phone, email, message });
-    notify(`✉️ Nouveau message n°${rec.number}\n${name} — ${email}${phone ? ' — ' + phone : ''}\n${message}`);
+    await notify(`✉️ Nouveau message n°${rec.number}\n${name} — ${email}${phone ? ' — ' + phone : ''}\n${message}`);
     return json(res, 200, { ok: true });
   }
   return json(res, 404, { error: 'Introuvable' });
@@ -236,7 +339,8 @@ async function apiAdmin(req, res, url) {
     if (!auth.checkPassword(body.current || '')) return json(res, 400, { error: 'Текущий пароль неверный' });
     if (String(body.next || '').length < 6) return json(res, 400, { error: 'Новый пароль — минимум 6 символов' });
     auth.setPassword(body.next);
-    res.setHeader('Set-Cookie', `${COOKIE}=${auth.createSession()}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${auth.SESSION_DAYS * 86400}`);
+    const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+    res.setHeader('Set-Cookie', `${COOKIE}=${auth.createSession()}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${auth.SESSION_DAYS * 86400}${secure}`);
     return json(res, 200, { ok: true });
   }
   if (p === '/test-telegram' && req.method === 'POST') {
@@ -260,38 +364,73 @@ async function apiAdmin(req, res, url) {
   return json(res, 404, { error: 'Не найдено' });
 }
 
+// ---------- SEO : robots.txt & sitemap.xml ----------
+function robotsTxt(req, res, url) {
+  const origin = (process.env.SITE_URL || url.origin).replace(/\/+$/, '');
+  const body = `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
+  send(res, 200, body, { 'Content-Type': MIME['.txt'], 'Cache-Control': 'public, max-age=3600' }, req);
+}
+function sitemapXml(req, res, url) {
+  const c = store.getContent();
+  const origin = (process.env.SITE_URL || url.origin).replace(/\/+$/, '');
+  const urls = [
+    '/', '/menu', '/gateaux', '/a-propos', '/galerie', '/contact',
+    '/mentions-legales', '/confidentialite', '/cgv',
+    ...c.products.filter((p) => p.visible !== false).map((p) => '/produit/' + encodeURIComponent(p.id)),
+  ];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    urls.map((u) => `  <url><loc>${origin}${u}</loc></url>`).join('\n') + `\n</urlset>\n`;
+  send(res, 200, xml, { 'Content-Type': MIME['.xml'], 'Cache-Control': 'public, max-age=3600' }, req);
+}
+
 // ---------- Pages ----------
 function page(req, res, url) {
   const c = store.getContent();
-  let p = decodeURIComponent(url.pathname).replace(/\/+$/, '') || '/';
-  const routes = { '/': 'home', '/menu': 'menu', '/a-propos': 'about', '/gateaux': 'cakes', '/contact': 'contact', '/galerie': 'gallery' };
-  if (routes[p]) return html(res, 200, views.render(routes[p], c, { url }));
+  const decoded = safeDecode(url.pathname);
+  if (decoded === null) return html(res, 400, views.render('notfound', c, { url }), req);
+  let p = decoded.replace(/\/+$/, '') || '/';
+  const routes = {
+    '/': 'home', '/menu': 'menu', '/a-propos': 'about', '/gateaux': 'cakes',
+    '/contact': 'contact', '/galerie': 'gallery',
+    '/mentions-legales': 'mentions', '/confidentialite': 'privacy', '/cgv': 'cgv',
+  };
+  if (routes[p]) return html(res, 200, views.render(routes[p], c, { url }), req);
   const prod = /^\/produit\/([\w-]+)$/.exec(p);
   if (prod) {
     const item = c.products.find((x) => x.id === prod[1] && x.visible !== false);
-    if (item) return html(res, 200, views.render('product', c, { url, product: item }));
+    if (item) return html(res, 200, views.render('product', c, { url, product: item }), req);
   }
-  return html(res, 404, views.render('notfound', c, { url }));
+  return html(res, 404, views.render('notfound', c, { url }), req);
 }
 
 const handler = async (req, res) => {
-  const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
+  const proto = req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
+  const url = new URL(req.url, `${proto}://${req.headers.host || 'localhost'}`);
   try {
-    if (url.pathname.startsWith('/api/admin')) return store.ADMIN ? await apiAdmin(req, res, url) : json(res, 404, { error: 'Introuvable' });
+    if (url.pathname.startsWith('/api/admin')) return store.ADMIN ? await apiAdmin(req, res, url) : json(res, 404, { error: 'Introuvable' }, req);
     if (url.pathname.startsWith('/api/')) return await apiPublic(req, res, url);
-    if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Méthode non autorisée' });
+    if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Méthode non autorisée' }, req);
+    if (url.pathname === '/robots.txt') return robotsTxt(req, res, url);
+    if (url.pathname === '/sitemap.xml') return sitemapXml(req, res, url);
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
       if (!store.ADMIN) return page(req, res, url);
-      return serveFile(req, res, PUBLIC, 'admin/index.html') || send(res, 404, 'Not found');
+      return serveFile(req, res, PUBLIC, 'admin/index.html') || send(res, 404, 'Not found', {}, req);
     }
     if (url.pathname === '/css/site.css') return serveCss(req, res);
-    if (url.pathname.startsWith('/uploads/') && serveFile(req, res, store.UPLOADS, url.pathname.slice(9))) return;
-    if (/\.\w+$/.test(url.pathname) && serveFile(req, res, PUBLIC, decodeURIComponent(url.pathname))) return;
-    if (/\.\w+$/.test(url.pathname)) return send(res, 404, 'Not found');
+    if (url.pathname.startsWith('/uploads/')) {
+      const rel = safeDecode(url.pathname.slice(9));
+      if (rel && serveFile(req, res, store.UPLOADS, rel)) return;
+      return send(res, 404, 'Not found', {}, req);
+    }
+    if (/\.\w+$/.test(url.pathname)) {
+      const rel = safeDecode(url.pathname);
+      if (rel && serveFile(req, res, PUBLIC, rel)) return;
+      return send(res, 404, 'Not found', {}, req);
+    }
     return page(req, res, url);
   } catch (e) {
     console.error(e);
-    if (!res.headersSent) json(res, e.status || 500, { error: e.status ? e.message : 'Erreur serveur' });
+    if (!res.headersSent) json(res, e.status || 500, { error: e.status ? e.message : 'Erreur serveur' }, req);
   }
 };
 

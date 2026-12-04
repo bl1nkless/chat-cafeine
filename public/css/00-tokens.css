@@ -70,6 +70,22 @@
   --gx: 0px;
 }
 
+@media (max-width: 359.98px) {
+  :root {
+    --pad: 16px;
+    --btn-px: 18px;
+    --btn-fs: 14.5px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 959.98px) {
+  :root {
+    --pad: 32px;
+    --sec: 64px;
+    --gap: 18px;
+  }
+}
+
 @media (min-width: 960px) {
   :root {
     --fs-display: 96u;

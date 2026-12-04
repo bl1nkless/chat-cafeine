@@ -22,7 +22,7 @@
 .buy__add { flex: 1; min-width: 0; padding: 0 16px; }
 .buy__add.is-added { background: var(--ok); }
 .stepper { flex: none; display: flex; align-items: center; height: var(--btn-h); padding: 0 4px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
-.stepper button { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); transition: background-color .2s; }
+.stepper button { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); transition: background-color .2s; }
 .stepper button:hover { background: var(--bg-alt); }
 .stepper button[disabled] { opacity: .3; pointer-events: none; }
 .stepper .i { width: 18px; height: 18px; stroke-width: 2.2; }
@@ -32,7 +32,7 @@
 .buy__pickup { margin-top: 14px; font-size: var(--fs-sm); color: var(--muted); line-height: 1.5; }
 .buy__pickup a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .buy__pickup .status { margin-left: 2px; }
-.buy__wa { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; font-weight: 600; font-size: var(--fs-sm); color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+.buy__wa { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 8px; font-weight: 600; font-size: var(--fs-sm); color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
 .buy__wa:hover { text-decoration-color: var(--ink); }
 .buy__wa .i { width: 20px; height: 20px; color: #25a244; }
 
@@ -61,6 +61,17 @@
   .layers__img { width: 66%; margin: 0 auto 8px; }
   .layers__lines { display: none; }
   .layers__labels li { padding: 10px 0; border-top: 1px solid var(--line-strong); }
+}
+
+/* =========================================================
+   Tablette (680px – 959px) : fiche produit en 2 colonnes au-dessus de la ligne de flottaison
+   ========================================================= */
+@media (min-width: 680px) and (max-width: 959.98px) {
+  .pd { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; column-gap: 32px; align-items: start; padding: 20px var(--pad) 24px; }
+  .pd .crumbs { grid-column: 1 / -1; grid-row: 1; order: 0; }
+  .pd__info { grid-column: 1; grid-row: 2; order: 0; }
+  .pd__media { grid-column: 2; grid-row: 2; order: 0; margin: 0; }
+  .pd .t-display { font-size: clamp(40px, 6vw, 54px); }
 }
 
 /* =========================================================

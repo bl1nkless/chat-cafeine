@@ -153,6 +153,7 @@
       card('Объявления и подписи', [{ k: 'announcement', l: 'Строка объявлений над шапкой', t: 'lines', h: 'Одна строка = одно объявление. На телефоне видно только первое' }, T('copyright', 'Копирайт в подвале')], 'settings'),
       card('Логотипы', [IMG('logos.script', 'Логотип в шапке'), IMG('logos.scriptLight', 'Светлый логотип в подвале'), IMG('logos.badge', 'Круглый значок (иконка вкладки)')], 'settings'),
       card('Меню навигации', [navList('nav', 'Пункты меню — одинаковые в шапке, подвале и мобильном меню')], 'settings'),
+      card('Юридические данные (Mentions légales / CGV)', [T('legal.companyName', 'Юр. название'), T('legal.legalForm', 'Форма (EI / SARL / SAS)'), T('legal.capital', 'Уставной капитал'), T('legal.siret', 'SIRET'), T('legal.rcs', 'RCS / RM'), T('legal.tva', 'НДС (TVA)'), T('legal.director', 'Директор публикации'), T('legal.hostName', 'Хостинг (название)'), T('legal.hostAddress', 'Хостинг (адрес)'), T('legal.hostContact', 'Хостинг (контакты)'), T('legal.mediatorName', 'Медиатор (Code conso.)'), T('legal.mediatorUrl', 'Сайт медиатора')], 'settings'),
       card('Уведомления в Telegram', [T('telegramToken', 'Токен бота', 'Создайте бота у @BotFather и вставьте токен'), T('telegramChatId', 'Chat ID', 'Ваш ID (узнать у @userinfobot) или ID группы')], 'settings', ` <button type="button" class="btn btn--sm" data-action="tg-test">Проверить</button>`),
     ],
   };
@@ -162,12 +163,13 @@
     const c = state.content;
     const cats = c.categories;
     const list = c.products.map((p, i) => ({ p, i })).filter(({ p }) => state.filter === 'all' || p.category === state.filter);
+    const thumb = (src) => (/^https:\/\/images\.unsplash\.com\//.test(String(src || '')) ? `${src}${src.includes('?') ? '&' : '?'}auto=format&q=80&w=200` : src);
     return `<div class="filters"><button class="chip ${state.filter === 'all' ? 'on' : ''}" data-filter="all">Все (${c.products.length})</button>${cats.map((k) => `<button class="chip ${state.filter === k.id ? 'on' : ''}" data-filter="${esc(k.id)}">${esc(k.title)} (${c.products.filter((p) => p.category === k.id).length})</button>`).join('')}</div>
     <section class="card"><h3>Товары <button class="btn btn--sm btn--dark" data-action="new-product">+ Новый товар</button></h3>
     <p class="hint">Цену и видимость можно менять прямо здесь. Порядок стрелками = порядок в меню.</p>
     <table class="prod-table"><thead><tr><th></th><th>Название</th><th class="hide-m">Раздел</th><th>Цена, €</th><th>На сайте</th><th></th></tr></thead><tbody>
     ${list.map(({ p, i }) => `<tr class="${p.visible === false ? 'hidden' : ''}">
-      <td><img src="${esc(p.image)}" alt=""></td>
+      <td><img src="${esc(thumb(p.image))}" alt="" loading="lazy"></td>
       <td><strong>${esc(p.name)}</strong><br><a href="/produit/${esc(p.id)}" target="_blank" style="font-size:12px">открыть ↗</a></td>
       <td class="hide-m">${esc(cats.find((k) => k.id === p.category)?.title || p.category)}</td>
       <td><input type="number" step="0.1" min="0" data-path="products.${i}.price" data-num value="${esc(p.price)}"></td>
@@ -206,8 +208,18 @@
       if (box === 'orders') {
         const d = r.pickupDate ? new Date(r.pickupDate + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }) : '—';
         content = `<p><strong>Самовывоз:</strong> ${esc(d)} ${esc(r.pickupTime || '')}</p><ul>${r.items.map((it) => `<li>${it.qty} × ${esc(it.name)} — ${euro(it.price * it.qty)}</li>`).join('')}</ul><p><strong>Итого: ${euro(r.total)}</strong></p>${r.note ? `<div class="msg">${esc(r.note)}</div>` : ''}`;
-      } else if (box === 'cakes') content = `${r.cake ? `<p><strong>Модель:</strong> ${esc(r.cake)}</p>` : ''}<div class="msg">${esc(r.request)}</div>`;
-      else content = `<p><a href="mailto:${esc(r.email)}">${esc(r.email)}</a></p><div class="msg">${esc(r.message)}</div>`;
+      } else if (box === 'cakes') {
+        const d = r.eventDate ? new Date(r.eventDate + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+        content = [
+          r.cake ? `<p><strong>Модель:</strong> ${esc(r.cake)}${r.servings ? ` (${esc(r.servings)})` : ''}${r.estimate ? ` · <em>${esc(r.estimate)}</em>` : ''}</p>` : '',
+          d ? `<p><strong>Самовывоз:</strong> ${esc(d)}${r.eventSlot ? ` · ${esc(r.eventSlot)}` : ''}</p>` : '',
+          Array.isArray(r.options) && r.options.length ? `<p><strong>Пожелания:</strong> ${esc(r.options.join(', '))}</p>` : '',
+          r.flavor && r.flavor !== 'Selon la recette du chef' ? `<p><strong>Вкус:</strong> ${esc(r.flavor)}</p>` : '',
+          r.inscription ? `<p><strong>Надпись:</strong> « ${esc(r.inscription)} »</p>` : '',
+          Array.isArray(r.allergies) && r.allergies.length ? `<p><strong>Аллергии/особое:</strong> ${esc(r.allergies.join(', '))}</p>` : '',
+          r.request ? `<div class="msg">${esc(r.request)}</div>` : '',
+        ].filter(Boolean).join('');
+      } else content = `<p><a href="mailto:${esc(r.email)}">${esc(r.email)}</a></p><div class="msg">${esc(r.message)}</div>`;
       return `<article class="inbox-item ${r.status === 'new' ? 'new' : ''}"><header><h4>№${r.number} · ${esc(r.name)}</h4><span class="status ${esc(r.status)}">${statusNames[r.status] || r.status}</span><time>${fmtDate(r.createdAt)}</time></header>
         <p>${r.phone ? telLink(r.phone) : ''}</p>${content}
         <footer><select data-status="${esc(box)}" data-id="${esc(r.id)}">${Object.entries(statusNames).filter(([k]) => box === 'orders' || ['new', 'done', 'cancelled'].includes(k)).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select>
@@ -372,6 +384,7 @@
       [arr[i], arr[j]] = [arr[j], arr[i]]; markDirty(); return rerender();
     }
     if (d.refAdd) {
+      if (!state.content.products.length) { toast('Сначала создайте хотя бы один товар', true); return; }
       const arr = get(state.content, d.refAdd) || [];
       arr.push(state.content.products[0].id); set(state.content, d.refAdd, arr); markDirty(); return rerender();
     }
@@ -435,7 +448,18 @@
     try { await refreshCounts(); } catch { return; }
     if (JSON.stringify(state.counts) !== before) {
       if (['orders', 'cakes', 'messages'].includes(state.view)) rerender();
-      else document.querySelectorAll('.side [data-view]').forEach(() => {});
+      else {
+        document.querySelectorAll('.side [data-view]').forEach((btn) => {
+          const k = btn.dataset.view;
+          if (!['orders', 'cakes', 'messages'].includes(k)) return;
+          let badge = btn.querySelector('.badge');
+          const n = state.counts[k] || 0;
+          if (n > 0) {
+            if (!badge) { badge = document.createElement('span'); badge.className = 'badge'; btn.appendChild(badge); }
+            badge.textContent = n;
+          } else if (badge) badge.remove();
+        });
+      }
       toast('Новая заявка!');
     }
   }, 30000);

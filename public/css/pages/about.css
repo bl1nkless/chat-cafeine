@@ -3,6 +3,15 @@
 .mascot__text .t-body { margin-top: 10px; font-size: var(--fs-sm); }
 .split--place .note { display: inline-flex; }
 
+@media (max-width: 559.98px) {
+  .mascot { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 14px; padding: 24px 18px; }
+  .mascot__img { width: min(176px, 56%); }
+}
+@media (min-width: 640px) and (max-width: 959.98px) {
+  .mascot { margin: 0; grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 24px 20px; }
+  .mascot__img { max-width: 210px; }
+}
+
 @media (min-width: 960px) {
   .split--why { padding-right: var(--pad); align-items: center; }
   .split--why .split__text { padding-right: 56u; }

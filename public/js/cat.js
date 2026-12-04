@@ -27,45 +27,49 @@
 
   const QUOTES = {
     idle: [
-      'Pff… encore des clients.',
-      'Pas avant mon troisième espresso.',
-      'Achetez un roulé ou circulez.',
-      'Je surveille les brioches.',
-      'Чего смотришь? Синнабон бери.',
-      'Без кофе ко мне не подходить.',
+      'Pff… encore des gourmands.',
+      'Pas avant mon premier espresso.',
+      'Un cinnamon roll, sinon rien.',
+      'Je surveille la fournée.',
+      'Chut… ça sent la cannelle.',
+      'C’est moi qui goûte en premier.',
     ],
     sip: [
-      'Enfin du vrai café…',
-      'Chut. Je déguste.',
-      'Мой эспрессо. Не трогать.',
+      'Enfin un vrai café…',
+      'Chut, je déguste.',
+      'Mon espresso. Pas touche.',
     ],
     waffle: [
-      'Je fais la crêpe. Dégage.',
-      'Перерыв на повафлиться.',
-      'Не кантовать. Кот отдыхает.',
-      'Pff… cinq minutes de pause.',
+      'Petite pause bien méritée.',
+      'Je me prélasse, revenez plus tard.',
+      'Cinq minutes de sieste…',
+      'Même les mascottes font une pause.',
     ],
     stretch: [
-      'Mrrr… mes pattes.',
-      'Потянулся — и дальше ворчать.',
+      'Mrrr… ça fait du bien.',
+      'Un petit étirement et j’y retourne.',
     ],
     poke1: [
       'Bas les pattes !',
-      'Touche pas à mon béret.',
-      'Руки убрал от бариста.',
-      'T’as commandé au moins ?',
-      'Мяу, бл… то есть, bonjour.',
+      'Pas touche à mon béret !',
+      'Vous avez commandé au moins ?',
+      'Miaou… bonjour quand même.',
+      'Hé, je travaille ici !',
     ],
     poke2: [
-      'Tu cherches la bagarre ?!',
-      'Je vais griffer ton curseur.',
-      'Щас кусь сделаю.',
-      'Laisse mon café tranquille !',
+      'Attention, je vais griffer le curseur !',
+      'Laissez mon café tranquille !',
+      'Encore un clic et je file.',
     ],
     flee: [
-      'C’est bon, tu m’as gonflé. Je bouge.',
-      'Всё, достал. Ухожу на другую булку.',
-      'Adieu. Vous êtes fatigants.',
+      'Très bien, je change de perchoir.',
+      'Trop d’attention, je file ailleurs !',
+      'À tout à l’heure, les gourmands.',
+    ],
+    call: [
+      'Bon, j’arrive…',
+      'Si vous insistez…',
+      'C’est bien parce que c’est vous.',
     ],
   };
 
@@ -173,14 +177,31 @@
   function scanPlatforms() {
     const sx = window.scrollX;
     const sy = window.scrollY;
+    const edge = 120;
+    const maxDocX = Math.max(edge + 60, document.documentElement.clientWidth - edge);
     const list = [];
 
-    document.querySelectorAll('.pc__img, .cake__img, .pd__media, .hero--arch .hero__media').forEach((el) => {
+    // Zones de texte à ne pas recouvrir par le chat (en-têtes de section, liens « voir tout », contenu hero, étapes).
+    const textBoxes = [...document.querySelectorAll('.sh__text, .sh .link-more, .hero__content, .steps ol')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left + sx - 24, right: r.right + sx + 24, top: r.top + sy, bottom: r.bottom + sy };
+    });
+    const overlapsTextAbove = (x1, x2, topY) => textBoxes.some((b) =>
+      x2 > b.left && x1 < b.right && b.bottom > topY - 92 && b.top < topY + 12
+    );
+
+    // Exclut .hero--arch .hero__media (trop proche de l'en-tête collant en haut de page).
+    document.querySelectorAll('.pc__img, .cake__img, .pd__media').forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width < 110 || r.height < 100) return;
       const left = r.left + sx;
       const right = r.right + sx;
       const top = r.top + sy;
+      if (top < 175) return;
+      const minX = Math.max(left + 36, edge);
+      const maxX = Math.min(right - 36, maxDocX);
+      if (maxX - minX < 36) return;
+      if (overlapsTextAbove(minX, maxX, top)) return;
       const rx = r.width * 0.5;
       const ry = r.height * 0.463;
       const cx = left + rx;
@@ -188,8 +209,8 @@
         kind: 'arch',
         left,
         right,
-        minX: left + 36,
-        maxX: right - 36,
+        minX,
+        maxX,
         top,
         getY(x) {
           const u = clamp((x - cx) / rx, -0.84, 0.84);
@@ -203,20 +224,25 @@
       });
     });
 
-    document.querySelectorAll('.pc .add, .btn--dark, .panel, .note, .mi, .split__media, .ftr').forEach((el) => {
+    // Surfaces décoratives sûres uniquement (jamais sur les boutons d'action ou la barre de catégories).
+    document.querySelectorAll('.panel, .note, .split__media, .mascot, .layers, .ftr').forEach((el) => {
       const r = el.getBoundingClientRect();
-      if (r.width < 120 || r.height < 28) return;
+      if (r.width < 140 || r.height < 36) return;
       const left = r.left + sx;
       const right = r.right + sx;
       const top = r.top + sy;
-      const pad = Math.min(34, r.width * 0.2);
-      if (right - left - pad * 2 < 44) return;
+      if (top < 175) return;
+      const pad = Math.min(40, r.width * 0.2);
+      const minX = Math.max(left + pad, edge);
+      const maxX = Math.min(right - pad, maxDocX);
+      if (maxX - minX < 48) return;
+      if (overlapsTextAbove(minX, maxX, top)) return;
       list.push({
         kind: 'flat',
         left,
         right,
-        minX: left + pad,
-        maxX: right - pad,
+        minX,
+        maxX,
         top,
         getY() { return top + 3; },
         getSlope() { return 0; },
@@ -229,7 +255,7 @@
   function getVisiblePlatforms() {
     const sy = window.scrollY;
     const vh = window.innerHeight;
-    return platforms.filter((p) => p.top >= sy + 96 && p.top <= sy + vh - 24);
+    return platforms.filter((p) => p.top >= sy + 175 && p.top <= sy + vh - 24);
   }
 
   function setMode(mode, duration = 3.5) {
@@ -387,13 +413,13 @@
       }
     }
 
-    // Rattrapage si l'utilisateur scrolle loin du chat
+    // Rattrapage si l'utilisateur scrolle loin du chat (ou s'il s'approche de l'en-tête collant)
     if (state.mode !== 'jump' && state.mode !== 'wiggle') {
       const sy = window.scrollY;
       const vh = window.innerHeight;
-      if (state.y < sy + 40 || state.y > sy + vh + 40) {
+      if (state.y < sy + 145 || state.y > sy + vh + 40) {
         state.offscreenTime += dt;
-        if (state.offscreenTime > 0.65) {
+        if (state.offscreenTime > 0.3) {
           state.offscreenTime = 0;
           const visible = getVisiblePlatforms();
           if (visible.length) {
@@ -834,14 +860,57 @@
   }
 
   let lastTime = 0;
+  let introTimer = null;
+  const isOverlayOpen = () => !!document.querySelector('.drawer.is-open, .mmenu.is-open, .lightbox:not([hidden])');
+
   function loop(now) {
     if (!root) return;
+    if (document.hidden) {
+      rafId = null;
+      return;
+    }
     if (!lastTime) lastTime = now;
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
-    update(dt, now);
-    render(now);
+    if (!isOverlayOpen()) {
+      update(dt, now);
+      render(now);
+    }
     rafId = requestAnimationFrame(loop);
+  }
+
+  function onResize() {
+    if (mq.matches) scanPlatforms();
+  }
+
+  function onVisibility() {
+    if (!root) return;
+    if (!document.hidden && !rafId) {
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function onDblClick(e) {
+    if (!root || isOverlayOpen()) return;
+    // Ne jamais gêner la sélection de texte ni les clics sur les contrôles / formulaires.
+    if (e.target.closest('a, button, input, textarea, select, label, form, p, h1, h2, h3, li, dt, dd, span, strong, .hdr, .cats, .drawer, .mmenu, .lightbox')) return;
+    if (window.getSelection && window.getSelection().toString().trim()) return;
+    scanPlatforms();
+    const docX = e.clientX + window.scrollX;
+    const docY = e.clientY + window.scrollY;
+    let best = null;
+    let bestDist = Infinity;
+    platforms.forEach((p) => {
+      const cx = clamp(docX, p.minX, p.maxX);
+      const cy = p.getY(cx);
+      const d = Math.hypot(cx - docX, cy - docY);
+      if (d < bestDist) { bestDist = d; best = { p, x: cx, y: cy }; }
+    });
+    if (best) {
+      say(pick(QUOTES.call), 2000);
+      prepareJump(best.p, best.x, best.y);
+    }
   }
 
   function init() {
@@ -858,30 +927,11 @@
     }
 
     window.addEventListener('load', scanPlatforms, { once: true });
-    window.addEventListener('resize', () => {
-      if (mq.matches) scanPlatforms();
-    }, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('dblclick', onDblClick);
+    document.addEventListener('visibilitychange', onVisibility);
 
-    window.addEventListener('dblclick', (e) => {
-      if (!root) return;
-      scanPlatforms();
-      const docX = e.clientX + window.scrollX;
-      const docY = e.clientY + window.scrollY;
-      let best = null;
-      let bestDist = Infinity;
-      platforms.forEach((p) => {
-        const cx = clamp(docX, p.minX, p.maxX);
-        const cy = p.getY(cx);
-        const d = Math.hypot(cx - docX, cy - docY);
-        if (d < bestDist) { bestDist = d; best = { p, x: cx, y: cy }; }
-      });
-      if (best) {
-        say(pick(['Bon, j’arrive…', 'Ладно, прыгаю туда.', 'Pff… si tu insistes.']), 2000);
-        prepareJump(best.p, best.x, best.y);
-      }
-    });
-
-    setTimeout(() => say(pick(QUOTES.idle), 2800), 900);
+    introTimer = setTimeout(() => say(pick(QUOTES.idle), 2800), 900);
     setMode('sit', 3.4);
     lastTime = performance.now();
     rafId = requestAnimationFrame(loop);
@@ -889,7 +939,13 @@
 
   function destroy() {
     if (!root) return;
-    cancelAnimationFrame(rafId);
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    clearTimeout(introTimer);
+    clearTimeout(bubbleTimer);
+    window.removeEventListener('load', scanPlatforms);
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('dblclick', onDblClick);
+    document.removeEventListener('visibilitychange', onVisibility);
     root.remove();
     root = null;
   }
