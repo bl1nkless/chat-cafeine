@@ -5,9 +5,11 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const store = require('./lib/store');
 const auth = require('./lib/auth');
 const views = require('./lib/views');
+const seo = require('./lib/seo');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -16,9 +18,11 @@ const COOKIE = 'cc_admin';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.webp': 'image/webp',
+  '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8', '.webp': 'image/webp',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon', '.avif': 'image/avif', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
 };
 
 // Feuilles de style : public/css/*.css puis public/css/pages/*.css, assemblées en un seul /css/site.css.
@@ -41,10 +45,15 @@ function buildCss() {
 }
 function serveCss(req, res) {
   const { body, etag } = buildCss();
-  if (req.headers['if-none-match'] === etag) return send(res, 304, '');
-  send(res, 200, body, { 'Content-Type': MIME['.css'], ETag: etag, 'Cache-Control': 'no-cache' });
+  if (req.headers['if-none-match'] === etag) return send(res, 304, '', {}, req);
+  send(res, 200, body, {
+    'Content-Type': MIME['.css'],
+    ETag: etag,
+    'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
+  }, req);
 }
 
+const COMPRESSIBLE = /^text\/|application\/(json|xml|javascript|manifest\+json)|image\/svg\+xml/i;
 function send(res, status, body, headers = {}, req = null) {
   const sec = {
     'X-Content-Type-Options': 'nosniff',
@@ -54,14 +63,42 @@ function send(res, status, body, headers = {}, req = null) {
   if (req && req.headers['x-forwarded-proto'] === 'https') {
     sec['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
   }
-  res.writeHead(status, { ...sec, ...headers });
-  res.end(body);
+  const merged = { ...sec, ...headers };
+  let payload = Buffer.isBuffer(body) ? body : Buffer.from(String(body ?? ''), 'utf8');
+  const ct = String(merged['Content-Type'] || '');
+  const ae = req ? String(req.headers['accept-encoding'] || '') : '';
+  if (status !== 304 && payload.length > 512 && COMPRESSIBLE.test(ct)) {
+    merged.Vary = merged.Vary ? `${merged.Vary}, Accept-Encoding` : 'Accept-Encoding';
+    if (/\bbr\b/i.test(ae)) {
+      payload = zlib.brotliCompressSync(payload, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } });
+      merged['Content-Encoding'] = 'br';
+    } else if (/\bgzip\b/i.test(ae)) {
+      payload = zlib.gzipSync(payload, { level: 6 });
+      merged['Content-Encoding'] = 'gzip';
+    }
+  }
+  res.writeHead(status, merged);
+  if (req && req.method === 'HEAD') return res.end();
+  res.end(payload);
 }
 function json(res, status, data, req = null) {
-  send(res, status, JSON.stringify(data), { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' }, req);
+  send(res, status, JSON.stringify(data), {
+    'Content-Type': MIME['.json'],
+    'Cache-Control': 'no-store',
+    'X-Robots-Tag': 'noindex, nofollow',
+  }, req);
 }
 function html(res, status, body, req = null) {
-  send(res, status, body, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', 'X-Frame-Options': 'SAMEORIGIN' }, req);
+  const cache = status === 200
+    ? 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400'
+    : 'no-store';
+  const extra = status >= 400 ? { 'X-Robots-Tag': 'noindex, nofollow' } : {};
+  send(res, status, body, {
+    'Content-Type': MIME['.html'],
+    'Cache-Control': cache,
+    'X-Frame-Options': 'SAMEORIGIN',
+    ...extra,
+  }, req);
 }
 
 function safeDecode(str) {
@@ -81,7 +118,14 @@ function serveFile(req, res, root, rel) {
   if (req.headers['if-none-match'] === etag) { send(res, 304, '', {}, req); return true; }
   const isFont = /\/fonts\//.test(file);
   const isAsset = /\/(img|uploads)\//.test(file);
-  const cache = isFont ? 'public, max-age=31536000, immutable' : isAsset ? 'public, max-age=604800' : 'no-cache';
+  const isScript = ext === '.js';
+  const cache = isFont
+    ? 'public, max-age=31536000, immutable'
+    : isAsset
+      ? 'public, max-age=604800, stale-while-revalidate=2592000'
+      : isScript
+        ? 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
+        : 'no-cache';
   const headers = { 'Content-Type': type, ETag: etag, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' };
   if (ext === '.svg') headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'";
   res.writeHead(200, headers);
@@ -329,23 +373,34 @@ async function apiAdmin(req, res, url) {
   return json(res, 404, { error: 'Не найдено' });
 }
 
-// ---------- SEO : robots.txt & sitemap.xml ----------
+// ---------- SEO : robots.txt, sitemap.xml, llms.txt & manifest.webmanifest ----------
 function robotsTxt(req, res, url) {
-  const origin = (process.env.SITE_URL || url.origin).replace(/\/+$/, '');
+  const origin = seo.siteOrigin(url);
   const body = `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
-  send(res, 200, body, { 'Content-Type': MIME['.txt'], 'Cache-Control': 'public, max-age=3600' }, req);
+  send(res, 200, body, { 'Content-Type': MIME['.txt'], 'Cache-Control': 'public, max-age=3600, s-maxage=86400' }, req);
 }
 function sitemapXml(req, res, url) {
   const c = store.getContent();
-  const origin = (process.env.SITE_URL || url.origin).replace(/\/+$/, '');
-  const urls = [
-    '/', '/menu', '/gateaux', '/a-propos', '/galerie', '/contact',
-    '/mentions-legales', '/confidentialite', '/cgv',
-    ...c.products.filter((p) => p.visible !== false).map((p) => '/produit/' + encodeURIComponent(p.id)),
-  ];
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-    urls.map((u) => `  <url><loc>${origin}${u}</loc></url>`).join('\n') + `\n</urlset>\n`;
-  send(res, 200, xml, { 'Content-Type': MIME['.xml'], 'Cache-Control': 'public, max-age=3600' }, req);
+  const origin = seo.siteOrigin(url);
+  send(res, 200, seo.buildSitemapXml(c, origin), {
+    'Content-Type': MIME['.xml'],
+    'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+  }, req);
+}
+function llmsTxt(req, res, url) {
+  const c = store.getContent();
+  const origin = seo.siteOrigin(url);
+  send(res, 200, seo.buildLlmsTxt(c, origin), {
+    'Content-Type': MIME['.md'],
+    'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+  }, req);
+}
+function manifestWeb(req, res) {
+  const c = store.getContent();
+  send(res, 200, JSON.stringify(seo.buildManifest(c)), {
+    'Content-Type': MIME['.webmanifest'],
+    'Cache-Control': 'public, max-age=86400, s-maxage=604800',
+  }, req);
 }
 
 // ---------- Pages ----------
@@ -353,7 +408,12 @@ function page(req, res, url) {
   const c = store.getContent();
   const decoded = safeDecode(url.pathname);
   if (decoded === null) return html(res, 400, views.render('notfound', c, { url }), req);
-  let p = decoded.replace(/\/+$/, '') || '/';
+  // Redirection 301 canonique : retire le slash final (/menu/ -> /menu) et normalise en minuscules.
+  const normalized = (decoded.length > 1 ? decoded.replace(/\/+$/, '') : decoded).toLowerCase();
+  if (decoded !== normalized && decoded !== '/') {
+    return send(res, 301, '', { Location: encodeURI(normalized) + (url.search || ''), 'Cache-Control': 'public, max-age=86400' }, req);
+  }
+  const p = normalized || '/';
   const routes = {
     '/': 'home', '/menu': 'menu', '/a-propos': 'about', '/gateaux': 'cakes',
     '/contact': 'contact', '/galerie': 'gallery',
@@ -377,6 +437,8 @@ const handler = async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Méthode non autorisée' }, req);
     if (url.pathname === '/robots.txt') return robotsTxt(req, res, url);
     if (url.pathname === '/sitemap.xml') return sitemapXml(req, res, url);
+    if (url.pathname === '/llms.txt') return llmsTxt(req, res, url);
+    if (url.pathname === '/manifest.webmanifest') return manifestWeb(req, res);
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
       if (!store.ADMIN) return page(req, res, url);
       return serveFile(req, res, PUBLIC, 'admin/index.html') || send(res, 404, 'Not found', {}, req);
