@@ -22,14 +22,17 @@
 .hub-cake__body span { font-size: var(--fs-xs); color: var(--muted); line-height: 1.35; }
 .hub-cake__body em { margin-top: auto; padding-top: 8px; font-size: var(--fs-xs); font-weight: 600; color: var(--caramel-ink); }
 
-.hub-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.hub-links a {
-  display: inline-flex; align-items: center; min-height: 40px; padding: 8px 16px; border-radius: 999px;
-  background: var(--surface); border: 1px solid var(--line-strong);
-  font: 600 var(--fs-sm)/1 var(--f-sans); color: var(--ink);
-  transition: background-color .2s, border-color .2s, color .2s;
+.hub-links {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 24px;
+  padding-top: 12px; border-top: 1px solid var(--line);
 }
-.hub-links a:hover { background: var(--accent); border-color: var(--accent); color: #fff8ef; }
+.hub-links a {
+  display: inline-flex; align-items: center; min-height: 38px;
+  font: 500 var(--fs-sm)/1.2 var(--f-sans); color: var(--ink);
+  text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-decoration-color: var(--line-strong);
+  transition: text-decoration-color .2s, color .2s;
+}
+.hub-links a:hover { color: var(--caramel-ink); text-decoration-color: var(--caramel); }
 
 .cake-spec { display: grid; gap: 32px; }
 

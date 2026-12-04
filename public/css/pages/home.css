@@ -1,27 +1,23 @@
 /* Accueil — uniquement ce qui lui est propre */
 
 /* Barre d'accès rapide aux rubriques sous le bandeau d'ouverture */
-.quickbar { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); }
+.quickbar { border-bottom: 1px solid var(--line); }
 .quickbar__in {
-  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  display: flex; gap: 18px; overflow-x: auto; scrollbar-width: none;
   padding: 12px var(--pad); scroll-padding: 0 var(--pad);
 }
 .quickbar__in::-webkit-scrollbar { display: none; }
 .quickbar a {
-  flex: none; display: inline-flex; align-items: center; gap: 7px;
-  min-height: 38px; padding: 6px 14px; border-radius: 999px;
-  background: var(--bg); border: 1px solid var(--line-strong);
-  font: 600 var(--fs-sm)/1 var(--f-sans); color: var(--ink);
-  transition: background-color .2s, border-color .2s, color .2s, transform .14s;
+  flex: none; display: inline-flex; align-items: baseline; gap: 5px;
+  min-height: 36px; padding: 6px 2px;
+  font: 500 var(--fs-sm)/1.2 var(--f-sans); color: var(--ink);
+  border-bottom: 1.5px solid transparent;
+  transition: color .2s, border-color .2s;
 }
-.quickbar a:active { transform: scale(.97); }
-.quickbar a:hover { background: var(--accent); border-color: var(--accent); color: #fff8ef; }
+.quickbar a:hover { color: var(--caramel-ink); border-bottom-color: var(--caramel); }
 .quickbar a span {
-  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px;
-  border-radius: 999px; background: var(--bg-alt); color: var(--caramel-ink);
-  font: 700 11.5px/1 var(--f-sans); transition: background-color .2s, color .2s;
+  font: italic 500 12px/1 var(--f-display); color: var(--muted);
 }
-.quickbar a:hover span { background: rgba(255, 248, 239, .18); color: #fff8ef; }
 
 /* Vitrine des gâteaux sur commande (swipeable mobile / 4 colonnes desktop) */
 .hcake-rail {
@@ -71,8 +67,8 @@
 
 @media (min-width: 960px) {
   .page-home .hero__img, .page-home .hero__img img { object-position: right center; }
-  .quickbar__in { justify-content: center; gap: 12u; padding: 14u var(--pad); }
-  .quickbar a { min-height: max(38px, 42u); padding: 6u 18u; }
+  .quickbar__in { justify-content: center; gap: 36u; padding: 14u var(--pad); }
+  .quickbar a { min-height: max(36px, 38u); padding: 6u 2u; }
   .hcake-rail { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); overflow: visible; margin: 0; padding: 0; }
   .hcake { flex: none; border-radius: 170u 170u 18u 18u / 130u 130u 18u 18u; }
   .hcake__body { margin-top: -24u; padding: 22u 16u 20u; border-radius: 50% 50% 0 0 / 26u 26u 0 0; }

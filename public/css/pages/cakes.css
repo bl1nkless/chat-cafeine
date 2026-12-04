@@ -215,9 +215,9 @@
   .custom-cta { margin: 44u 60u 0; padding: 32u 38u; }
   .custom-cta__cat { right: 32u; top: -78u; width: 110u; }
 
-  .steps--wide ol { grid-template-columns: repeat(3, 1fr); gap: 28u; margin-top: 32u; }
-  .steps--wide ol::before { display: none; }
-  .steps--wide li { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 12u; padding: 24u 20u; border-radius: var(--radius); background: var(--surface); box-shadow: var(--ring); }
-  .steps__n { width: 42u; height: 42u; font-size: 17u; }
-  .steps__icon { width: 60u; height: 60u; padding: 10u; background: var(--bg-alt); }
+  .steps--wide ol { grid-template-columns: repeat(3, 1fr); gap: 40u; margin-top: 36u; }
+  .steps--wide ol::before { display: block; left: 16%; right: 16%; top: 30u; bottom: auto; width: auto; height: 1px; background: var(--line-strong); }
+  .steps--wide li { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 12u; padding: 0 10u; }
+  .steps__n { width: 34u; height: 34u; font-size: 14u; background: var(--bg); border: 1px solid var(--line-strong); }
+  .steps__icon { width: 62u; height: 62u; padding: 10u; background: var(--bg-alt); border: 1px solid var(--line); }
 }

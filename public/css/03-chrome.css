@@ -36,12 +36,12 @@
 .ftr__contact small { display: block; font-size: var(--fs-xs); opacity: .76; margin-top: 2px; text-decoration: none; }
 .ftr__soc { margin-top: 4px; }
 .ftr__silo {
-  border-top: 1px solid rgba(246, 232, 214, .12);
-  padding: 12px var(--pad);
-  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px;
-  font-size: var(--fs-xs); color: #e3ceb9;
+  border-top: 1px solid rgba(246, 232, 214, .1);
+  padding: 10px var(--pad);
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 20px;
+  font-size: var(--fs-xs); color: #cdb7a2;
 }
-.ftr__silo a { display: inline-flex; align-items: center; min-height: 34px; opacity: .88; transition: opacity .2s; }
+.ftr__silo a { display: inline-flex; align-items: center; min-height: 32px; opacity: .78; transition: opacity .2s; }
 .ftr__silo a:hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
 .ftr__bottom { border-top: 1px solid rgba(246, 232, 214, .16); padding: 14px var(--pad) 18px; display: grid; gap: 6px; text-align: center; }
 .ftr__legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; font-size: var(--fs-xs); color: #d8c3b0; }
