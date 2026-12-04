@@ -1,4 +1,4 @@
-// Chat Caféiné — interactions du site : panier, commandes, formulaires, menus, carrousels, galerie.
+// Chat Caféiné — interactions du site : panier WhatsApp, configurateur de gâteaux 3 étapes, galerie interactive, animations douces.
 (() => {
   const CC = window.CC || { products: [] };
   const $ = (s, r = document) => r.querySelector(s);
@@ -6,6 +6,7 @@
   const euro = (n) => (Number(n) || 0).toFixed(2).replace('.', ',') + ' €';
   const byId = (id) => CC.products.find((p) => p.id === id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const waUrl = (msg) => `https://wa.me/${CC.whatsapp}?text=${encodeURIComponent(msg)}`;
 
   // Largeur réelle de la fenêtre (sans barre de défilement) pour l'échelle desktop.
   const setVw = () => document.documentElement.style.setProperty('--vw', document.documentElement.clientWidth + 'px');
@@ -18,33 +19,84 @@
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
+  // ---------- Toast (retour visuel fluide) ----------
+  const toastEl = $('[data-toast]');
+  let toastT;
+  function showToast(text, actionLabel, onAction) {
+    if (!toastEl) return;
+    clearTimeout(toastT);
+    toastEl.innerHTML = `<span>${esc(text)}</span>${actionLabel ? `<button type="button" data-toast-act>${esc(actionLabel)}</button>` : ''}`;
+    if (actionLabel && onAction) toastEl.querySelector('[data-toast-act]').addEventListener('click', () => { hideToast(); onAction(); }, { once: true });
+    toastEl.hidden = false;
+    requestAnimationFrame(() => toastEl.classList.add('is-on'));
+    toastT = setTimeout(hideToast, 2800);
+  }
+  function hideToast() {
+    if (!toastEl) return;
+    toastEl.classList.remove('is-on');
+    setTimeout(() => { if (!toastEl.classList.contains('is-on')) toastEl.hidden = true; }, 280);
+  }
+
+  // ---------- Apparition douce au défilement ----------
+  if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const targets = [...new Set([
+      ...$$('[data-reveal]'),
+      ...$$('.sec > .sh, .split, .values li'),
+    ])];
+    const vh = window.innerHeight;
+    const toWatch = [];
+    targets.forEach((el) => {
+      if (el.getBoundingClientRect().top > vh * 0.94) {
+        el.setAttribute('data-reveal', '');
+        toWatch.push(el);
+      } else {
+        el.classList.add('is-in');
+      }
+    });
+    if (toWatch.length) {
+      document.documentElement.classList.add('js-anim');
+      const revIo = new IntersectionObserver((ents) => {
+        ents.forEach((en) => {
+          if (en.isIntersecting) {
+            en.target.classList.add('is-in');
+            revIo.unobserve(en.target);
+          }
+        });
+      }, { rootMargin: '0px 0px -6% 0px', threshold: 0.05 });
+      toWatch.forEach((el) => revIo.observe(el));
+    }
+  }
+
   // ---------- Panier (stocké dans le navigateur) ----------
   const KEY = 'cc-cart-v1';
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
   let cart = load().filter((i) => byId(i.id));
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch {} render(); };
+  const save = (pop = false) => { try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch {} render(pop); };
   const count = () => cart.reduce((s, i) => s + i.qty, 0);
   const total = () => cart.reduce((s, i) => s + (byId(i.id)?.price || 0) * i.qty, 0);
 
   function add(id, qty = 1) {
-    const p = byId(id); if (!p) return;
+    const p = byId(id); if (!p) return null;
     const it = cart.find((i) => i.id === id);
     if (it) it.qty = Math.min(50, it.qty + qty); else cart.push({ id, qty });
-    save();
+    save(true);
+    return p;
   }
   function setQty(id, qty) {
     cart = cart.map((i) => (i.id === id ? { ...i, qty } : i)).filter((i) => i.qty > 0);
-    save();
+    save(true);
   }
 
   const svg = (d) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${d}</svg>`;
   const plural = (n) => `${n} article${n > 1 ? 's' : ''}`;
-  function render() {
+  function render(pop = false) {
     const n = count(), sum = euro(total());
-    $$('[data-cart-count]').forEach((b) => { b.textContent = n; b.hidden = n === 0; });
-    // Bouton de l'en-tête : « Commander » tant que le panier est vide, puis le total.
+    $$('[data-cart-count]').forEach((b) => {
+      b.textContent = n;
+      b.hidden = n === 0;
+      if (pop && n > 0) { b.classList.remove('is-pop'); void b.offsetWidth; b.classList.add('is-pop'); }
+    });
     $$('[data-cart-label]').forEach((l) => { l.textContent = n ? `Panier · ${sum}` : l.dataset.empty; });
-    // Cartes : « Ajouter » devient − n + dès que le produit est dans le panier.
     $$('[data-buy-id]').forEach((el) => {
       const q = cart.find((i) => i.id === el.dataset.buyId)?.qty || 0;
       el.querySelector('.add__btn').hidden = q > 0;
@@ -56,10 +108,10 @@
       el.hidden = q === 0;
       el.innerHTML = q ? `Déjà ${q} dans votre panier · <button type="button" data-open-cart>Voir le panier</button>` : '';
     });
-    // Barre panier mobile.
     const bar = $('[data-cartbar]');
     if (bar) {
-      bar.hidden = n === 0;
+      bar.classList.toggle('is-show', n > 0);
+      bar.setAttribute('aria-hidden', n === 0 ? 'true' : 'false');
       document.body.classList.toggle('has-cart', n > 0);
       $('[data-cart-items]', bar).textContent = plural(n);
       $('[data-cart-sum]', bar).textContent = sum;
@@ -71,14 +123,36 @@
         <div class="qty"><button type="button" data-qty="${esc(i.id)}" data-d="-1" aria-label="Retirer un">${svg('<path d="M6.5 12h11"/>')}</button><span>${i.qty}</span><button type="button" data-qty="${esc(i.id)}" data-d="1" aria-label="Ajouter un">${svg('<path d="M12 6.5v11M6.5 12h11"/>')}</button></div></li>`;
     }).join('');
     const empty = cart.length === 0;
-    $('[data-cart-empty]').hidden = !empty;
-    $('[data-order-form]').hidden = empty;
+    const doneVisible = !$('[data-cart-done]').hidden;
+    if (!doneVisible) {
+      $('[data-cart-empty]').hidden = !empty;
+      $('[data-order-form]').hidden = empty;
+    }
     $('[data-cart-total]').textContent = sum;
   }
 
   // ---------- Ouvert / fermé, à l'heure de Paris ----------
   const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const pad = (n) => String(n).padStart(2, '0');
+  const toMin = (s) => { const [h, m] = String(s || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
   const hhmm = (m) => `${Math.floor(m / 60)}h${pad(m % 60)}`;
+  const openDays = CC.openDays && CC.openDays.length ? CC.openDays : [1, 2, 3, 4, 5, 6];
+  const addDaysIso = (iso, delta) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + delta, 12, 0)).toISOString().slice(0, 10);
+  };
+  const isoDayOfWeek = (iso) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d, 12, 0)).getUTCDay();
+  };
+  const fmtFrDate = (iso) => (iso ? new Date(iso + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '');
+  function nextOpenIso(fromIso) {
+    for (let i = 0; i < 14; i++) {
+      const iso = addDaysIso(fromIso, i);
+      if (openDays.includes(isoDayOfWeek(iso))) return iso;
+    }
+    return fromIso;
+  }
   function parisNow() {
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -106,7 +180,7 @@
     $$('[data-open-status]').forEach((el) => { el.textContent = st.text; el.classList.toggle('is-open', st.open); el.classList.toggle('is-closed', !st.open); });
   }
 
-  // ---------- Fiche produit : quantité et barre d'achat mobile ----------
+  // ---------- Fiche produit : quantité ----------
   function setStep(out, n) {
     n = Math.max(1, Math.min(20, n));
     out.textContent = n;
@@ -115,7 +189,7 @@
   }
   $$('[data-stepper-val]').forEach((o) => setStep(o, 1));
 
-  // ---------- Tiroirs & piège de focus (accessibilité clavier) ----------
+  // ---------- Tiroirs, modales & piège de focus ----------
   let lastFocus = null;
   let activeLayer = null;
   const focusables = (el) => [...el.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]):not(.hp), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
@@ -127,18 +201,20 @@
     el.hidden = false;
     requestAnimationFrame(() => el.classList.add('is-open'));
     document.body.style.overflow = 'hidden';
-    setTimeout(() => (focusables(el)[0] || el).focus(), 50);
+    setTimeout(() => (focusables(el)[0] || el).focus(), 60);
   }
   function closeLayer(el) {
     if (!el || el.hidden) return;
     el.classList.remove('is-open');
     if (activeLayer === el) activeLayer = null;
     document.body.style.overflow = '';
-    setTimeout(() => { el.hidden = true; }, 320);
+    setTimeout(() => { if (!el.classList.contains('is-open')) el.hidden = true; }, 340);
     if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
   }
   const drawer = $('[data-drawer]');
   const mmenu = $('[data-mmenu]');
+  const cakeSheet = $('[data-cake-sheet]');
+
   function openCart() {
     closeLayer(mmenu);
     $('[data-cart-done]').hidden = true;
@@ -147,12 +223,12 @@
   }
 
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-add],[data-step],[data-open-cart],[data-close-cart],[data-commander],[data-open-menu],[data-close-menu],[data-qty],[data-cart-whatsapp]');
+    const t = e.target.closest('[data-add],[data-step],[data-open-cart],[data-close-cart],[data-commander],[data-open-menu],[data-close-menu],[data-qty],[data-open-cake-cfg],[data-close-cake-sheet]');
     if (!t) return;
     if (t.matches('[data-add]')) {
-      // Sur la fiche produit, la quantité vient du sélecteur ; puis il revient à 1.
       const out = t.closest('[data-buy]')?.querySelector('[data-stepper-val]');
-      e.preventDefault(); add(t.dataset.add, out ? Number(out.textContent) || 1 : 1);
+      e.preventDefault();
+      const prod = add(t.dataset.add, out ? Number(out.textContent) || 1 : 1);
       if (out) setStep(out, 1);
       t.classList.add('is-added');
       if (t.classList.contains('buy__add')) {
@@ -163,15 +239,14 @@
       } else {
         setTimeout(() => t.classList.remove('is-added'), 900);
       }
-      // Le bouton vient d'être remplacé par − n + : on garde le focus au même endroit.
       if (t.classList.contains('add__btn')) t.parentElement.querySelector('.add__qty [data-d="1"]').focus();
+      if (prod && t.hasAttribute('data-lb-add')) showToast(`${prod.name} ajouté au panier`, 'Voir le panier', () => { closeLightbox(); openCart(); });
     } else if (t.matches('[data-step]')) {
       const out = t.closest('[data-stepper]').querySelector('[data-stepper-val]');
       setStep(out, Number(out.textContent) + Number(t.dataset.step));
     } else if (t.matches('[data-open-cart]')) { e.preventDefault(); openCart(); }
     else if (t.matches('[data-close-cart]')) { closeLayer(drawer); }
     else if (t.matches('[data-commander]')) {
-      // « Commander » : ouvre le panier s'il contient des articles, sinon mène au menu.
       if (count() > 0) { e.preventDefault(); openCart(); }
       else if (t.tagName === 'BUTTON') location.href = '/menu';
     } else if (t.matches('[data-open-menu]')) { openLayer(mmenu); t.setAttribute('aria-expanded', 'true'); }
@@ -181,25 +256,16 @@
       if (it) setQty(it.id, it.qty + Number(t.dataset.d));
       const box = t.closest('[data-buy-id]');
       if (box && box.querySelector('.add__qty').hidden) box.querySelector('.add__btn').focus();
-    } else if (t.matches('[data-cart-whatsapp]')) {
-      const f = $('[data-order-form]');
-      const msgEl = f.querySelector('[data-form-msg]');
-      if (f.pickupTime && !f.pickupTime.value) {
-        if (msgEl) msgEl.textContent = 'Choisissez un jour ouvert et un créneau horaire disponible.';
-        f.pickupDate?.focus();
-        return;
-      }
-      if (msgEl) msgEl.textContent = '';
-      const lines = cart.map((i) => `• ${i.qty} × ${byId(i.id).name} (${euro(byId(i.id).price)})`);
-      const d = f.pickupDate.value ? new Date(f.pickupDate.value + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
-      const msg = `Bonjour ${CC.siteName || 'Chat Caféiné'} ! Je souhaite commander :\n${lines.join('\n')}\nTotal : ${euro(total())}` +
-        (d ? `\nRetrait : ${d}${f.pickupTime.value ? ' à ' + f.pickupTime.value : ''}` : '') +
-        (f.name.value ? `\nNom : ${f.name.value}` : '') + (f.note.value ? `\nRemarque : ${f.note.value}` : '');
-      window.open(`https://wa.me/${CC.whatsapp}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    } else if (t.matches('[data-open-cake-cfg]')) {
+      e.preventDefault();
+      openCakeConfigurator(t.dataset.openCakeCfg);
+    } else if (t.matches('[data-close-cake-sheet]')) {
+      closeLayer(cakeSheet);
     }
   });
+
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { closeLayer(drawer); closeLayer(mmenu); closeLightbox(); return; }
+    if (e.key === 'Escape') { closeLayer(drawer); closeLayer(mmenu); closeLayer(cakeSheet); closeLightbox(); return; }
     if (e.key === 'Tab') {
       const layer = (lb && !lb.hidden) ? lb : activeLayer;
       if (!layer) return;
@@ -212,28 +278,9 @@
   });
   $$('.mmenu__links a').forEach((a) => a.addEventListener('click', () => closeLayer(mmenu)));
 
-  // ---------- Créneaux de retrait (à l'heure de Paris) ----------
+  // ---------- Créneaux de retrait (panier — heure de Paris) ----------
   const dateIn = $('[data-pickup-date]');
   const timeIn = $('[data-pickup-time]');
-  const pad = (n) => String(n).padStart(2, '0');
-  const toMin = (s) => { const [h, m] = String(s || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
-  const addDaysIso = (iso, delta) => {
-    const [y, m, d] = iso.split('-').map(Number);
-    const dt = new Date(Date.UTC(y, m - 1, d + delta, 12, 0));
-    return dt.toISOString().slice(0, 10);
-  };
-  const isoDayOfWeek = (iso) => {
-    const [y, m, d] = iso.split('-').map(Number);
-    return new Date(Date.UTC(y, m - 1, d, 12, 0)).getUTCDay();
-  };
-  const openDays = CC.openDays && CC.openDays.length ? CC.openDays : [1, 2, 3, 4, 5, 6];
-  function nextOpenIso(fromIso) {
-    for (let i = 0; i < 14; i++) {
-      const iso = addDaysIso(fromIso, i);
-      if (openDays.includes(isoDayOfWeek(iso))) return iso;
-    }
-    return fromIso;
-  }
   function defaultPickupIso() {
     const now = parisNow();
     const lateToday = now.min + 45 > toMin(CC.openTo || '18:30') - 15;
@@ -260,14 +307,7 @@
     fillTimes();
   }
 
-  // ---------- Envoi des formulaires ----------
-  async function post(url, data) {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'Une erreur est survenue. Réessayez ou écrivez-nous sur WhatsApp.');
-    return j;
-  }
-  function formData(f) { return Object.fromEntries(new FormData(f).entries()); }
+  // ---------- Validation formulaires ----------
   const isValidPhone = (v) => /^[+()\d\s.-]{6,25}$/.test(v.trim()) && v.replace(/\D/g, '').length >= 9;
   function checkRequired(f) {
     f.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
@@ -284,214 +324,231 @@
     }
     return '';
   }
-  function bindForm(f, url, extra, onDone) {
-    if (!f) return;
-    const msg = f.querySelector('[data-form-msg]');
-    f.addEventListener('submit', async (e) => {
+
+  // ---------- Panier : commande directe sur WhatsApp ----------
+  const orderForm = $('[data-order-form]');
+  if (orderForm) {
+    const msgEl = orderForm.querySelector('[data-form-msg]');
+    orderForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      msg.textContent = '';
-      const err = checkRequired(f);
-      if (err) { msg.textContent = err; return; }
-      const btn = f.querySelector('[type=submit]');
-      btn.disabled = true;
-      try { const res = await post(url, { ...formData(f), ...(extra ? extra() : {}) }); onDone(res); }
-      catch (ex) { msg.textContent = ex.message; }
-      finally { btn.disabled = false; }
+      msgEl.textContent = '';
+      if (!cart.length) { msgEl.textContent = 'Votre panier est vide.'; return; }
+      const err = checkRequired(orderForm);
+      if (err) { msgEl.textContent = err; return; }
+      const lines = cart.map((i) => `• ${i.qty} × ${byId(i.id).name} (${euro(byId(i.id).price)})`);
+      const d = fmtFrDate(orderForm.pickupDate.value);
+      const tVal = orderForm.pickupTime.value;
+      const sum = euro(total());
+      const msg = [
+        `Bonjour ${CC.siteName || 'Chat Caféiné'} ! Je souhaite passer une commande :`,
+        ...lines,
+        `Total : ${sum}`,
+        d ? `Retrait : ${d}${tVal ? ' à ' + tVal : ''}` : '',
+        orderForm.name.value.trim() ? `Nom : ${orderForm.name.value.trim()}` : '',
+        orderForm.note.value.trim() ? `Remarque : ${orderForm.note.value.trim()}` : '',
+      ].filter(Boolean).join('\n');
+      const link = waUrl(msg);
+      window.open(link, '_blank', 'noopener');
+      cart = []; save();
+      orderForm.reset();
+      if (dateIn) { dateIn.value = defaultPickupIso(); fillTimes(); }
+      orderForm.hidden = true;
+      $('[data-cart-empty]').hidden = true;
+      $('[data-cart-done]').hidden = false;
+      $('[data-cart-wa-again]').href = link;
+      $('[data-cart-done-text]').textContent = `Total : ${sum}${d ? ` · Retrait prévu le ${d}${tVal ? ' à ' + tVal : ''}` : ''}. Envoyez le message dans WhatsApp et nous vous confirmons très vite !`;
     });
   }
 
-  bindForm($('[data-order-form]'), '/api/orders', () => ({ items: cart }), (res) => {
-    const f = $('[data-order-form]');
-    cart = []; save();
-    f.reset(); if (dateIn) { dateIn.value = defaultPickupIso(); fillTimes(); }
-    $('[data-order-form]').hidden = true; $('[data-cart-empty]').hidden = true;
-    $('[data-cart-done]').hidden = false;
-    const dStr = res.pickupDate ? new Date(res.pickupDate + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
-    const when = dStr ? ` Retrait prévu le ${dStr}${res.pickupTime ? ' à ' + res.pickupTime : ''}.` : '';
-    $('[data-cart-done-text]').textContent = `Commande n°${res.number} — ${euro(res.total)}.${when} Nous vous confirmons très vite par téléphone ou WhatsApp.`;
-  });
-
-  // ---------- Configurateur de gâteaux sur mesure ----------
+  // ---------- Configurateur de gâteaux 3 étapes (Bottom Sheet / Modale → WhatsApp) ----------
   const cakeForm = $('[data-cake-form]');
-  if (cakeForm) {
-    const cakeDateIn = $('[data-cake-date]', cakeForm);
-    const leadEl = $('[data-cake-leadtime]', cakeForm);
-    const recapPriceEl = $('[data-recap-price]', cakeForm);
-    const recapTextEl = $('[data-recap-text]', cakeForm);
-    const inscrIn = $('[data-cake-inscription]', cakeForm);
-    const inscrCount = $('[data-inscr-count]', cakeForm);
-    const fmtFrDate = (iso) => (iso ? new Date(iso + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '');
-
-    function readCakeState() {
-      const modelEl = cakeForm.querySelector('input[name="cake"]:checked');
-      const sizeEl = cakeForm.querySelector('input[name="servings"]:checked');
-      const basePrice = Number(modelEl?.dataset.basePrice) || 35;
-      const mult = sizeEl?.dataset.mult ? Number(sizeEl.dataset.mult) : null;
-      const minDays = Math.max(Number(modelEl?.dataset.minDays) || 3, Number(sizeEl?.dataset.minDays) || 3);
-      const estNum = mult ? Math.round(basePrice * mult) : null;
-      const estimate = estNum ? `À partir de ${estNum} €` : 'Sur devis';
-      const options = $$('input[name="options"]:checked', cakeForm).map((el) => el.value);
-      const allergies = $$('input[name="allergies"]:checked', cakeForm).map((el) => el.value);
-      const flavor = cakeForm.flavor?.value || '';
-      const inscription = (cakeForm.inscription?.value || '').trim();
-      const eventDate = cakeDateIn?.value || '';
-      const eventSlot = cakeForm.eventSlot?.value || '';
-      const request = (cakeForm.request?.value || '').trim();
-      return {
-        cake: modelEl?.value || 'Gâteau sur mesure',
-        servings: sizeEl?.value || '6 parts',
-        basePrice, mult, minDays, estimate, options, allergies, flavor, inscription, eventDate, eventSlot, request,
-      };
+  let currentStep = 1;
+  function openCakeConfigurator(modelOrCustom) {
+    if (!cakeSheet || !cakeForm) return;
+    const isCustom = modelOrCustom === 'custom';
+    const picker = $('[data-model-picker]', cakeForm);
+    const radios = $$('input[name="cake"]', cakeForm);
+    if (isCustom) {
+      const customRadio = radios.find((r) => /sur mesure|autres/i.test(r.value)) || radios[0];
+      if (customRadio) customRadio.checked = true;
+      if (picker) picker.hidden = false;
+    } else if (modelOrCustom) {
+      const match = radios.find((r) => r.value.toLowerCase() === modelOrCustom.toLowerCase()) || radios[0];
+      if (match) match.checked = true;
+      if (picker) picker.hidden = false;
     }
+    cakeForm.querySelector('[data-form-msg]').textContent = '';
+    cakeForm.querySelector('[data-form-done]').hidden = true;
+    setCakeStep(1);
+    syncCake(true);
+    openLayer(cakeSheet);
+  }
 
-    function syncCake(autoFixDate = false) {
-      const st = readCakeState();
-      // Mise à jour des estimations sur chaque carte de taille selon le modèle choisi.
-      $$('.size-opt', cakeForm).forEach((lbl) => {
-        const inp = lbl.querySelector('input');
-        const em = lbl.querySelector('[data-size-price]');
-        if (!em) return;
-        const m = inp.dataset.mult ? Number(inp.dataset.mult) : null;
-        em.textContent = m ? `~${Math.round(st.basePrice * m)} €` : 'Sur devis';
-      });
-      // Surligne la carte correspondante dans le catalogue en dessous.
-      $$('[data-cake-card]').forEach((li) => li.classList.toggle('is-selected', li.dataset.cakeCard === st.cake));
-      // Délai minimum dynamique (en heure de Paris) et blocage des jours fermés.
-      if (cakeDateIn) {
-        const now = parisNow();
-        const minIso = nextOpenIso(addDaysIso(now.iso, st.minDays));
-        cakeDateIn.min = minIso;
-        cakeDateIn.max = addDaysIso(now.iso, 180);
-        if (autoFixDate || !cakeDateIn.value || cakeDateIn.value < minIso) cakeDateIn.value = minIso;
-      }
-      if (leadEl) {
-        leadEl.innerHTML = `Délai minimum pour ce format : <strong>${st.minDays} jours</strong> (fait maison sur commande, retrait au café du lundi au samedi).`;
-      }
-      if (inscrCount && inscrIn) {
-        inscrCount.textContent = `(offert · ${inscrIn.value.length}/40)`;
-      }
-      // Récapitulatif en direct.
-      const cur = readCakeState();
-      if (recapPriceEl) recapPriceEl.textContent = cur.estimate;
-      if (recapTextEl) {
-        const parts = [`${cur.cake} · ${cur.servings}`];
-        if (cur.options.length) parts.push(cur.options.join(', '));
-        if (cur.flavor && cur.flavor !== 'Selon la recette du chef') parts.push(`Note ${cur.flavor.toLowerCase()}`);
-        if (cur.inscription) parts.push(`Inscription : « ${cur.inscription} »`);
-        if (cur.allergies.length) parts.push(cur.allergies.join(', '));
-        if (cur.eventDate) parts.push(`Retrait le ${fmtFrDate(cur.eventDate)}${cur.eventSlot ? ' · ' + cur.eventSlot : ''}`);
-        recapTextEl.textContent = parts.join(' — ');
-      }
-    }
+  function setCakeStep(step) {
+    if (!cakeSheet || !cakeForm) return;
+    currentStep = Math.max(1, Math.min(3, step));
+    $$('[data-step-pane]', cakeForm).forEach((p) => {
+      const on = Number(p.dataset.stepPane) === currentStep;
+      p.hidden = !on;
+      p.classList.toggle('is-active', on);
+    });
+    $$('[data-goto-step]', cakeSheet).forEach((tab) => {
+      const n = Number(tab.dataset.gotoStep);
+      tab.classList.toggle('is-active', n === currentStep);
+      tab.classList.toggle('is-done', n < currentStep);
+    });
+    const bar = $('[data-sheet-bar]', cakeSheet);
+    if (bar) bar.style.width = `${(currentStep / 3) * 100}%`;
+    const prevBtn = $('[data-step-prev]', cakeForm);
+    const nextBtn = $('[data-step-next]', cakeForm);
+    const subBtn = $('[data-step-submit]', cakeForm);
+    if (prevBtn) prevBtn.hidden = currentStep === 1;
+    if (nextBtn) nextBtn.hidden = currentStep === 3;
+    if (subBtn) subBtn.hidden = currentStep !== 3;
+    const body = $('.sheet__body', cakeSheet);
+    if (body) body.scrollTop = 0;
+  }
 
-    function validateCakeExtra() {
-      const st = readCakeState();
-      if (cakeDateIn) {
-        if (!st.eventDate) { cakeDateIn.setAttribute('aria-invalid', 'true'); cakeDateIn.focus(); return 'Choisissez la date souhaitée pour le retrait.'; }
-        const minIso = nextOpenIso(addDaysIso(parisNow().iso, st.minDays));
-        if (st.eventDate < minIso) {
-          cakeDateIn.setAttribute('aria-invalid', 'true'); cakeDateIn.focus();
-          return `Pour ce format, merci de prévoir au moins ${st.minDays} jours de préparation (à partir du ${fmtFrDate(minIso)}).`;
-        }
-        if (!openDays.includes(isoDayOfWeek(st.eventDate))) {
-          cakeDateIn.setAttribute('aria-invalid', 'true'); cakeDateIn.focus();
-          return 'Le café est fermé ce jour-là (dimanche). Choisissez un jour du lundi au samedi.';
-        }
-      }
-      if ((st.cake === 'Autres créations' || st.allergies.includes('Allergie à préciser')) && st.request.length < 3) {
-        cakeForm.request.setAttribute('aria-invalid', 'true'); cakeForm.request.focus();
-        return st.allergies.includes('Allergie à préciser')
-          ? 'Merci de préciser votre allergie dans le champ « Précisions ».'
-          : 'Décrivez brièvement votre création souhaitée dans le champ « Précisions ».';
-      }
-      return '';
-    }
+  function readCakeState() {
+    const modelEl = cakeForm.querySelector('input[name="cake"]:checked');
+    const sizeEl = cakeForm.querySelector('input[name="servings"]:checked');
+    const basePrice = Number(modelEl?.dataset.basePrice) || 35;
+    const mult = sizeEl?.dataset.mult ? Number(sizeEl.dataset.mult) : null;
+    const minDays = Math.max(Number(modelEl?.dataset.minDays) || 3, Number(sizeEl?.dataset.minDays) || 3);
+    const estNum = mult ? Math.round(basePrice * mult) : null;
+    const estimate = estNum ? `À partir de ${estNum} €` : 'Sur devis';
+    const options = $$('input[name="options"]:checked', cakeForm).map((el) => el.value);
+    const allergies = $$('input[name="allergies"]:checked', cakeForm).map((el) => el.value);
+    const flavor = cakeForm.flavor?.value || '';
+    const inscription = (cakeForm.inscription?.value || '').trim();
+    const eventDate = $('[data-cake-date]', cakeForm)?.value || '';
+    const eventSlot = cakeForm.eventSlot?.value || '';
+    const request = (cakeForm.request?.value || '').trim();
+    return {
+      cake: modelEl?.value || 'Création sur mesure',
+      thumb: modelEl?.dataset.thumb || '',
+      servings: sizeEl?.value || '6 parts',
+      basePrice, mult, minDays, estimate, options, allergies, flavor, inscription, eventDate, eventSlot, request,
+    };
+  }
 
-    cakeForm.addEventListener('change', () => syncCake(false));
-    cakeForm.addEventListener('input', () => syncCake(false));
+  function syncCake(autoFixDate = false) {
+    if (!cakeForm) return;
+    const st = readCakeState();
+    const titleEl = $('[data-sheet-title]', cakeSheet);
+    const priceEl = $('[data-sheet-price]', cakeSheet);
+    const thumbEl = $('[data-sheet-thumb]', cakeSheet);
+    if (titleEl) titleEl.textContent = st.cake;
+    if (priceEl) priceEl.textContent = `${st.estimate} · ${st.servings}`;
+    if (thumbEl && st.thumb) thumbEl.src = st.thumb;
 
-    const msgEl = cakeForm.querySelector('[data-form-msg]');
-    cakeForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      msgEl.textContent = '';
-      cakeForm.querySelector('[data-form-done]').hidden = true;
-      const err = checkRequired(cakeForm) || validateCakeExtra();
-      if (err) { msgEl.textContent = err; return; }
-      const st = readCakeState();
-      const btn = cakeForm.querySelector('[type=submit]');
-      btn.disabled = true;
-      try {
-        const res = await post('/api/cakes', {
-          name: cakeForm.name.value,
-          phone: cakeForm.phone.value,
-          website: cakeForm.website?.value || '',
-          cake: st.cake,
-          servings: st.servings,
-          flavor: st.flavor,
-          options: st.options,
-          allergies: st.allergies,
-          inscription: st.inscription,
-          eventDate: st.eventDate,
-          eventSlot: st.eventSlot,
-          estimate: st.estimate,
-          minDays: st.minDays,
-          request: st.request,
-        });
-        cakeForm.reset();
-        syncCake(true);
-        const doneEl = cakeForm.querySelector('[data-form-done]');
-        doneEl.hidden = false;
-        const span = doneEl.querySelector('span');
-        if (span && res.number) span.textContent = `Merci ! Votre demande n°${res.number} a bien été envoyée. Nous vous recontactons très vite pour confirmer les détails et le tarif.`;
-      } catch (ex) {
-        msgEl.textContent = ex.message;
-      } finally {
-        btn.disabled = false;
-      }
+    $$('.size-opt', cakeForm).forEach((lbl) => {
+      const inp = lbl.querySelector('input');
+      const em = lbl.querySelector('[data-size-price]');
+      if (!em) return;
+      const m = inp.dataset.mult ? Number(inp.dataset.mult) : null;
+      em.textContent = m ? `~${Math.round(st.basePrice * m)} €` : 'Sur devis';
     });
 
-    // Carte de gâteau → sélectionne le modèle dans le configurateur et remonte au formulaire.
-    $$('[data-cake]').forEach((b) => b.addEventListener('click', () => {
-      const name = b.dataset.cake;
-      const radio = $$('input[name="cake"]', cakeForm).find((r) => r.value === name);
-      if (radio) radio.checked = true;
-      syncCake(false);
-      cakeForm.querySelector('[data-form-done]').hidden = true;
-      cakeForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      cakeForm.classList.remove('is-highlight'); void cakeForm.offsetWidth; cakeForm.classList.add('is-highlight');
-    }));
+    const cakeDateIn = $('[data-cake-date]', cakeForm);
+    if (cakeDateIn) {
+      const now = parisNow();
+      const minIso = nextOpenIso(addDaysIso(now.iso, st.minDays));
+      cakeDateIn.min = minIso;
+      cakeDateIn.max = addDaysIso(now.iso, 180);
+      if (autoFixDate || !cakeDateIn.value || cakeDateIn.value < minIso) cakeDateIn.value = minIso;
+    }
+    const leadEl = $('[data-cake-leadtime]', cakeForm);
+    if (leadEl) leadEl.innerHTML = `Délai minimum pour ce format : <strong>${st.minDays} jours</strong> (fait maison, retrait du lundi au samedi).`;
 
-    const waCake = $('[data-wa-cake]', cakeForm);
-    if (waCake) waCake.addEventListener('click', (e) => {
-      const err = validateCakeExtra();
-      if (err) { e.preventDefault(); msgEl.textContent = err; return; }
+    const inscrIn = $('[data-cake-inscription]', cakeForm);
+    const inscrCount = $('[data-inscr-count]', cakeForm);
+    if (inscrIn && inscrCount) inscrCount.textContent = `(offert · ${inscrIn.value.length}/40)`;
+
+    const cur = readCakeState();
+    const recapPriceEl = $('[data-recap-price]', cakeForm);
+    const recapTextEl = $('[data-recap-text]', cakeForm);
+    if (recapPriceEl) recapPriceEl.textContent = cur.estimate;
+    if (recapTextEl) {
+      const parts = [`${cur.cake} · ${cur.servings}`];
+      if (cur.options.length) parts.push(cur.options.join(', '));
+      if (cur.flavor && cur.flavor !== 'Selon la recette du chef') parts.push(`Note ${cur.flavor.toLowerCase()}`);
+      if (cur.inscription) parts.push(`Inscription : « ${cur.inscription} »`);
+      if (cur.allergies.length) parts.push(cur.allergies.join(', '));
+      if (cur.eventDate) parts.push(`Retrait le ${fmtFrDate(cur.eventDate)}${cur.eventSlot ? ' · ' + cur.eventSlot : ''}`);
+      recapTextEl.textContent = parts.join(' — ');
+    }
+  }
+
+  if (cakeForm && cakeSheet) {
+    const msgEl = cakeForm.querySelector('[data-form-msg]');
+    cakeForm.addEventListener('change', () => syncCake(false));
+    cakeForm.addEventListener('input', () => syncCake(false));
+    $('[data-step-prev]', cakeForm)?.addEventListener('click', () => setCakeStep(currentStep - 1));
+    $('[data-step-next]', cakeForm)?.addEventListener('click', () => setCakeStep(currentStep + 1));
+    $$('[data-goto-step]', cakeSheet).forEach((b) => b.addEventListener('click', () => setCakeStep(Number(b.dataset.gotoStep))));
+
+    cakeForm.addEventListener('submit', (e) => {
+      e.preventDefault();
       msgEl.textContent = '';
+      const cakeDateIn = $('[data-cake-date]', cakeForm);
       const st = readCakeState();
+      if (!st.eventDate) { msgEl.textContent = 'Choisissez la date souhaitée pour le retrait.'; cakeDateIn?.focus(); return; }
+      const minIso = nextOpenIso(addDaysIso(parisNow().iso, st.minDays));
+      if (st.eventDate < minIso) {
+        msgEl.textContent = `Pour ce format, merci de prévoir au moins ${st.minDays} jours (à partir du ${fmtFrDate(minIso)}).`;
+        cakeDateIn?.focus(); return;
+      }
+      if (!openDays.includes(isoDayOfWeek(st.eventDate))) {
+        msgEl.textContent = 'Le café est fermé le dimanche. Choisissez un jour du lundi au samedi.';
+        cakeDateIn?.focus(); return;
+      }
       const lines = [
         `Bonjour ${CC.siteName || 'Chat Caféiné'} ! Je souhaite commander un gâteau sur mesure :`,
         `• Modèle : ${st.cake}`,
         `• Taille : ${st.servings} (${st.estimate})`,
-      ];
-      if (st.options.length) lines.push(`• Préférences : ${st.options.join(', ')}`);
-      if (st.flavor && st.flavor !== 'Selon la recette du chef') lines.push(`• Note aromatique : ${st.flavor}`);
-      if (st.inscription) lines.push(`• Inscription : « ${st.inscription} »`);
-      if (st.allergies.length) lines.push(`• Précautions : ${st.allergies.join(', ')}`);
-      if (st.eventDate) lines.push(`• Retrait souhaité : ${fmtFrDate(st.eventDate)}${st.eventSlot ? ' (' + st.eventSlot + ')' : ''}`);
-      if (st.request) lines.push(`• Précisions : ${st.request}`);
-      if (cakeForm.name.value.trim()) lines.push(`• Nom : ${cakeForm.name.value.trim()}`);
-      waCake.href = `https://wa.me/${CC.whatsapp}?text=${encodeURIComponent(lines.join('\n'))}`;
+        st.options.length ? `• À mon goût : ${st.options.join(', ')}` : '',
+        st.flavor && st.flavor !== 'Selon la recette du chef' ? `• Note aromatique : ${st.flavor}` : '',
+        st.inscription ? `• Inscription : « ${st.inscription} »` : '',
+        st.allergies.length ? `• Précautions : ${st.allergies.join(', ')}` : '',
+        `• Retrait souhaité : ${fmtFrDate(st.eventDate)}${st.eventSlot ? ' (' + st.eventSlot + ')' : ''}`,
+        st.request ? `• Précisions : ${st.request}` : '',
+        cakeForm.name.value.trim() ? `• Nom : ${cakeForm.name.value.trim()}` : '',
+      ].filter(Boolean);
+      window.open(waUrl(lines.join('\n')), '_blank', 'noopener');
+      cakeForm.querySelector('[data-form-done]').hidden = false;
     });
 
     syncCake(true);
+    // Ouverture automatique depuis /galerie ou /menu (?model=... ou ?custom=1).
+    const sp = new URLSearchParams(location.search);
+    if (sp.get('custom') === '1') openCakeConfigurator('custom');
+    else if (sp.get('model')) openCakeConfigurator(sp.get('model'));
   }
 
+  // ---------- Contact : envoi sur WhatsApp ----------
   const contactForm = $('[data-contact-form]');
-  bindForm(contactForm, '/api/messages', null, () => {
-    contactForm.reset();
-    contactForm.querySelector('[data-form-done]').hidden = false;
-  });
+  if (contactForm) {
+    const msgEl = contactForm.querySelector('[data-form-msg]');
+    contactForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      msgEl.textContent = '';
+      const err = checkRequired(contactForm);
+      if (err) { msgEl.textContent = err; return; }
+      const lines = [
+        `Bonjour ${CC.siteName || 'Chat Caféiné'} !`,
+        `Nom : ${contactForm.name.value.trim()}`,
+        `E-mail : ${contactForm.email.value.trim()}`,
+        contactForm.phone.value.trim() ? `Téléphone : ${contactForm.phone.value.trim()}` : '',
+        `\n${contactForm.message.value.trim()}`,
+      ].filter(Boolean);
+      window.open(waUrl(lines.join('\n')), '_blank', 'noopener');
+      contactForm.reset();
+      contactForm.querySelector('[data-form-done]').hidden = false;
+    });
+  }
 
-  // ---------- Menu : la rubrique visible est marquée dans la barre ----------
+  // ---------- Menu : rubrique visible marquée dans la barre ----------
   const catLinks = $$('[data-cats] a');
   if (catLinks.length && 'IntersectionObserver' in window) {
     let lockUntil = 0;
@@ -515,7 +572,6 @@
       ents.forEach((en) => { if (en.isIntersecting) mark(en.target.id); });
     }, { rootMargin: '-35% 0px -60% 0px' });
     $$('[data-cat-section]').forEach((sec) => io.observe(sec));
-    // Prise en charge de /menu?cat=rolls en plus de /menu#rolls.
     const catParam = new URLSearchParams(location.search).get('cat');
     if (catParam) {
       const target = document.getElementById(catParam);
@@ -523,31 +579,51 @@
     }
   }
 
-  // ---------- Galerie ----------
+  // ---------- Galerie interactive (shoppable + swipe tactile) ----------
   const lb = $('[data-lightbox-view]');
   const shots = $$('[data-lightbox]');
   let lbIndex = 0;
   let lbTrigger = null;
   function showShot(i) {
     lbIndex = (i + shots.length) % shots.length;
-    const im = shots[lbIndex].querySelector('img');
-    lb.querySelector('img').src = im.dataset.full || im.currentSrc || im.src;
-    lb.querySelector('img').alt = im.alt;
-    lb.querySelector('figcaption').textContent = im.alt;
+    const btn = shots[lbIndex];
+    const im = btn.querySelector('img');
+    const d = btn.dataset;
+    lb.querySelector('img').src = d.full || im.currentSrc || im.src;
+    lb.querySelector('img').alt = d.caption || im.alt;
+    $('[data-lightbox-count]', lb).textContent = `${lbIndex + 1} / ${shots.length}`;
+    $('[data-lb-title]', lb).textContent = d.caption || im.alt;
+    const priceEl = $('[data-lb-price]', lb);
+    priceEl.hidden = !d.price;
+    priceEl.textContent = d.price || '';
+    const noteEl = $('[data-lb-note]', lb);
+    noteEl.hidden = !d.note;
+    noteEl.textContent = d.note || '';
+    const acts = $('[data-lb-actions]', lb);
+    const parts = [];
+    if (d.prodId) {
+      parts.push(`<button type="button" class="btn btn--light" data-add="${esc(d.prodId)}" data-lb-add>+ Ajouter au panier</button>`);
+    }
+    if (d.href && d.cta) {
+      parts.push(`<a class="btn ${d.prodId ? 'btn--ghost' : 'btn--light'}" href="${esc(d.href)}">${esc(d.cta)} →</a>`);
+    }
+    acts.innerHTML = parts.join('');
   }
   function closeLightbox() {
     if (lb && !lb.hidden) {
-      lb.hidden = true;
+      lb.classList.remove('is-open');
       document.body.style.overflow = '';
+      setTimeout(() => { if (!lb.classList.contains('is-open')) lb.hidden = true; }, 260);
       if (lbTrigger && typeof lbTrigger.focus === 'function') lbTrigger.focus();
       lbTrigger = null;
     }
   }
-  if (lb) {
+  if (lb && shots.length) {
     shots.forEach((b, i) => b.addEventListener('click', () => {
       lbTrigger = b;
       showShot(i);
       lb.hidden = false;
+      requestAnimationFrame(() => lb.classList.add('is-open'));
       document.body.style.overflow = 'hidden';
       lb.querySelector('[data-lightbox-close]').focus();
     }));
@@ -555,6 +631,13 @@
     lb.querySelector('[data-lightbox-prev]').addEventListener('click', () => showShot(lbIndex - 1));
     lb.querySelector('[data-lightbox-next]').addEventListener('click', () => showShot(lbIndex + 1));
     lb.addEventListener('click', (e) => { if (e.target === lb) closeLightbox(); });
+    // Glissement tactile gauche / droite sur téléphone.
+    let touchX = 0;
+    lb.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+    lb.addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].clientX - touchX;
+      if (Math.abs(dx) > 45) showShot(lbIndex + (dx < 0 ? 1 : -1));
+    }, { passive: true });
     document.addEventListener('keydown', (e) => {
       if (lb.hidden) return;
       if (e.key === 'ArrowLeft') showShot(lbIndex - 1);

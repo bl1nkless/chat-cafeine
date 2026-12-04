@@ -181,20 +181,6 @@ function validateCakeDate(dateStr, minDays = 3, s = {}) {
   return '';
 }
 
-async function notify(text) {
-  const s = store.getContent().settings;
-  const token = process.env.TELEGRAM_TOKEN || s.telegramToken;
-  const chatId = process.env.TELEGRAM_CHAT_ID || s.telegramChatId;
-  if (!token || !chatId) return;
-  try {
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text }),
-      signal: AbortSignal.timeout(5000),
-    });
-  } catch (e) { console.warn('Telegram:', e.message); }
-}
-
 // ---------- API publique ----------
 async function apiPublic(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/api/catalog') {
@@ -226,8 +212,6 @@ async function apiPublic(req, res, url) {
       name, phone, items, total,
       pickupDate, pickupTime, note: clean(body.note, 600),
     });
-    await notify(`🛍 Nouvelle commande n°${order.number}\n${name} — ${phone}\nRetrait : ${order.pickupDate || '?'} ${order.pickupTime || ''}\n` +
-      items.map((i) => `• ${i.qty} × ${i.name} (${euro(i.price)})`).join('\n') + `\nTotal : ${euro(total)}` + (order.note ? `\nNote : ${order.note}` : ''));
     return json(res, 200, { ok: true, number: order.number, total, pickupDate, pickupTime });
   }
 
@@ -246,7 +230,6 @@ async function apiPublic(req, res, url) {
     const allergies = Array.isArray(body.allergies) ? body.allergies.slice(0, 10).map((x) => clean(x, 60)).filter(Boolean) : [];
     if (!name) return json(res, 400, { error: 'Indiquez votre nom.' });
     if (!validPhone(phone)) return json(res, 400, { error: 'Indiquez un numéro de téléphone valide.' });
-    // Calcule le délai minimum côté serveur selon le modèle et le nombre de parts choisis.
     const cfgItem = (c.cakes?.items || []).find((x) => String(x.title || '').replace(/\s*\n\s*/g, ' ') === cake);
     const cfgSize = (c.cakes?.sizes || []).find((x) => x.label === servings);
     const reqMinDays = Math.max(Number(cfgItem?.minDays) || 3, Number(cfgSize?.minDays) || 3);
@@ -259,19 +242,6 @@ async function apiPublic(req, res, url) {
     const rec = store.add('cakes', {
       name, phone, cake, servings, flavor, options, allergies, inscription, eventDate, eventSlot, estimate, request,
     });
-    const lines = [
-      `🎂 Demande de gâteau n°${rec.number}`,
-      `${name} — ${phone}`,
-      cake ? `Modèle : ${cake}${servings ? ' (' + servings + ')' : ''}` : '',
-      estimate ? `Estimation : ${estimate}` : '',
-      options.length ? `Préférences : ${options.join(', ')}` : '',
-      flavor && flavor !== 'Selon la recette du chef' ? `Note : ${flavor}` : '',
-      inscription ? `Inscription : « ${inscription} »` : '',
-      allergies.length ? `Précautions : ${allergies.join(', ')}` : '',
-      eventDate ? `Retrait souhaité : ${eventDate}${eventSlot ? ' · ' + eventSlot : ''}` : '',
-      request ? `Précisions : ${request}` : '',
-    ].filter(Boolean);
-    await notify(lines.join('\n'));
     return json(res, 200, { ok: true, number: rec.number });
   }
 
@@ -282,8 +252,7 @@ async function apiPublic(req, res, url) {
     if (!validEmail(email)) return json(res, 400, { error: 'Indiquez une adresse e-mail valide.' });
     if (phone && !validPhone(phone)) return json(res, 400, { error: 'Le numéro de téléphone n’est pas valide.' });
     if (message.length < 3) return json(res, 400, { error: 'Écrivez votre message.' });
-    const rec = store.add('messages', { name, phone, email, message });
-    await notify(`✉️ Nouveau message n°${rec.number}\n${name} — ${email}${phone ? ' — ' + phone : ''}\n${message}`);
+    store.add('messages', { name, phone, email, message });
     return json(res, 200, { ok: true });
   }
   return json(res, 404, { error: 'Introuvable' });
@@ -341,10 +310,6 @@ async function apiAdmin(req, res, url) {
     auth.setPassword(body.next);
     const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
     res.setHeader('Set-Cookie', `${COOKIE}=${auth.createSession()}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${auth.SESSION_DAYS * 86400}${secure}`);
-    return json(res, 200, { ok: true });
-  }
-  if (p === '/test-telegram' && req.method === 'POST') {
-    await notify('✅ Chat Caféiné : уведомления работают!');
     return json(res, 200, { ok: true });
   }
   const m = /^\/inbox\/(orders|cakes|messages)(?:\/([\w-]+))?$/.exec(p);

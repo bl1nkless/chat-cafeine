@@ -861,7 +861,7 @@
 
   let lastTime = 0;
   let introTimer = null;
-  const isOverlayOpen = () => !!document.querySelector('.drawer.is-open, .mmenu.is-open, .lightbox:not([hidden])');
+  const isOverlayOpen = () => !!document.querySelector('.drawer.is-open, .mmenu.is-open, .sheet.is-open, .lightbox:not([hidden])');
 
   function loop(now) {
     if (!root) return;
@@ -894,7 +894,7 @@
   function onDblClick(e) {
     if (!root || isOverlayOpen()) return;
     // Ne jamais gêner la sélection de texte ni les clics sur les contrôles / formulaires.
-    if (e.target.closest('a, button, input, textarea, select, label, form, p, h1, h2, h3, li, dt, dd, span, strong, .hdr, .cats, .drawer, .mmenu, .lightbox')) return;
+    if (e.target.closest('a, button, input, textarea, select, label, form, p, h1, h2, h3, li, dt, dd, span, strong, .hdr, .cats, .drawer, .mmenu, .sheet, .lightbox')) return;
     if (window.getSelection && window.getSelection().toString().trim()) return;
     scanPlatforms();
     const docX = e.clientX + window.scrollX;

@@ -13,6 +13,8 @@
 .btn:active { transform: scale(.98); }
 .btn--dark { background: var(--accent); color: #fff8ef; }
 .btn--dark:hover { background: var(--accent-hover); }
+.btn--wa { background: #1f7a44; color: #fff; }
+.btn--wa:hover { background: #186337; }
 .btn--outline { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
 .btn--outline:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .btn--sm { min-height: var(--btn-h-sm); padding: 8px calc(var(--btn-px) * .8); font-size: calc(var(--btn-fs) * .94); }

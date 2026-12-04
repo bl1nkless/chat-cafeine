@@ -154,7 +154,6 @@
       card('Логотипы', [IMG('logos.script', 'Логотип в шапке'), IMG('logos.scriptLight', 'Светлый логотип в подвале'), IMG('logos.badge', 'Круглый значок (иконка вкладки)')], 'settings'),
       card('Меню навигации', [navList('nav', 'Пункты меню — одинаковые в шапке, подвале и мобильном меню')], 'settings'),
       card('Юридические данные (Mentions légales / CGV)', [T('legal.companyName', 'Юр. название'), T('legal.legalForm', 'Форма (EI / SARL / SAS)'), T('legal.capital', 'Уставной капитал'), T('legal.siret', 'SIRET'), T('legal.rcs', 'RCS / RM'), T('legal.tva', 'НДС (TVA)'), T('legal.director', 'Директор публикации'), T('legal.hostName', 'Хостинг (название)'), T('legal.hostAddress', 'Хостинг (адрес)'), T('legal.hostContact', 'Хостинг (контакты)'), T('legal.mediatorName', 'Медиатор (Code conso.)'), T('legal.mediatorUrl', 'Сайт медиатора')], 'settings'),
-      card('Уведомления в Telegram', [T('telegramToken', 'Токен бота', 'Создайте бота у @BotFather и вставьте токен'), T('telegramChatId', 'Chat ID', 'Ваш ID (узнать у @userinfobot) или ID группы')], 'settings', ` <button type="button" class="btn btn--sm" data-action="tg-test">Проверить</button>`),
     ],
   };
 
@@ -226,7 +225,7 @@
         <input type="text" placeholder="Заметка для себя" value="${esc(r.adminNote || '')}" data-note="${esc(box)}" data-id="${esc(r.id)}" style="flex:1;min-width:160px">
         <button class="btn btn--sm btn--danger" data-remove="${esc(box)}" data-id="${esc(r.id)}">Удалить</button></footer></article>`;
     }).join('') : `<div class="empty">Пока ничего нет. Новые ${titles[box].toLowerCase()} появятся здесь.</div>`;
-    return `<p class="hint">Обновляется автоматически каждые 30 секунд. Для мгновенных уведомлений на телефон подключите Telegram в «Настройках».</p>${body}`;
+    return `<p class="hint">Обновляется автоматически каждые 30 секунд. Основной канал общения с клиентами — WhatsApp.</p>${body}`;
   }
 
   function securityView() {
