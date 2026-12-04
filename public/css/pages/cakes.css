@@ -205,11 +205,11 @@
 
 @media (min-width: 960px) {
   .cakes { display: flex; flex-wrap: wrap; justify-content: center; gap: 36u 40u; padding: 0 60u; }
-  .cake { flex: 0 0 calc((100% - 80u) / 3); min-height: 0; height: 520u; border-radius: 190u 190u 18u 18u; }
+  .cake { flex: 0 0 calc((100% - 80u) / 3); min-height: 0; height: 544u; border-radius: 190u 190u 18u 18u; }
   .cake__img { aspect-ratio: auto; height: 340u; flex: none; }
-  .cake__label { position: absolute; left: 0; right: 0; bottom: 0; top: auto; margin-top: 0; height: 220u; padding: 28u 16u 22u; border-radius: 50% 50% 0 0 / 34% 34% 0 0; }
+  .cake__label { position: absolute; left: 0; right: 0; bottom: 0; top: auto; margin-top: 0; height: 244u; padding: 24u 16u 18u; border-radius: 50% 50% 0 0 / 30% 30% 0 0; }
   .cake__label .t-h3 { font-size: var(--fs-h3); }
-  .cake__label i { width: 34u; margin: 10u 0; }
+  .cake__label i { width: 34u; margin: 7u 0; }
   .cake__cta { height: max(38px, 42u); padding: 0 24u; margin-top: auto; font-size: var(--fs-sm); }
 
   .custom-cta { margin: 44u 60u 0; padding: 32u 38u; }

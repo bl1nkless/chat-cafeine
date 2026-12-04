@@ -17,6 +17,8 @@
   font-size: var(--fs-sm); color: var(--text); line-height: 1.45;
 }
 .menu-tip strong { color: var(--ink); }
+.menu-tip a { color: var(--caramel-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.menu-tip a:hover { color: var(--ink); }
 
 .menu-custom {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px;

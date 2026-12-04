@@ -10,6 +10,8 @@ const store = require('./lib/store');
 const auth = require('./lib/auth');
 const views = require('./lib/views');
 const seo = require('./lib/seo');
+const assets = require('./lib/assets');
+const { HUBS } = require('./lib/hubs');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -25,31 +27,16 @@ const MIME = {
   '.md': 'text/markdown; charset=utf-8',
 };
 
-// Feuilles de style : public/css/*.css puis public/css/pages/*.css, assemblées en un seul /css/site.css.
-// L'unité « u » (1u = 1px d'une maquette de 1440px, mise à l'échelle de l'écran) est convertie ici en calc().
-const CSS_DIR = path.join(PUBLIC, 'css');
-const compileU = (src) => src.replace(/(^|[\s(,:\-+*/])(-?\d*\.?\d+)u(?![\w-])/g, (m, pre, n) => `${pre}calc(${n} * var(--u))`);
-let cssBundle = { key: '', body: '', etag: '' };
-function cssFiles() {
-  const list = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.css')).sort().map((f) => path.join(dir, f));
-  return [...list(CSS_DIR), ...list(path.join(CSS_DIR, 'pages'))];
-}
-function buildCss() {
-  const files = cssFiles();
-  const key = files.map((f) => f + ':' + fs.statSync(f).mtimeMs).join('|');
-  if (key !== cssBundle.key) {
-    const body = files.map((f) => `/* ${path.relative(CSS_DIR, f)} */\n` + compileU(fs.readFileSync(f, 'utf8'))).join('\n');
-    cssBundle = { key, body, etag: '"css-' + crypto.createHash('sha1').update(body).digest('hex').slice(0, 16) + '"' };
-  }
-  return cssBundle;
-}
-function serveCss(req, res) {
-  const { body, etag } = buildCss();
+function serveCss(req, res, url) {
+  const { body, hash, etag } = assets.buildCss();
   if (req.headers['if-none-match'] === etag) return send(res, 304, '', {}, req);
+  const immutable = url.searchParams.get('v') === hash;
   send(res, 200, body, {
     'Content-Type': MIME['.css'],
     ETag: etag,
-    'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
+    'Cache-Control': immutable
+      ? 'public, max-age=31536000, immutable'
+      : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
   }, req);
 }
 
@@ -93,6 +80,11 @@ function html(res, status, body, req = null) {
     ? 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400'
     : 'no-store';
   const extra = status >= 400 ? { 'X-Robots-Tag': 'noindex, nofollow' } : {};
+  if (status === 200) {
+    const etag = '"html-' + crypto.createHash('sha1').update(String(body)).digest('hex').slice(0, 12) + '"';
+    extra.ETag = etag;
+    if (req && req.headers['if-none-match'] === etag) return send(res, 304, '', { ETag: etag, 'Cache-Control': cache }, req);
+  }
   send(res, status, body, {
     'Content-Type': MIME['.html'],
     'Cache-Control': cache,
@@ -105,7 +97,7 @@ function safeDecode(str) {
   try { return decodeURIComponent(str); } catch { return null; }
 }
 
-function serveFile(req, res, root, rel) {
+function serveFile(req, res, root, rel, url = null) {
   const base = path.resolve(root);
   const file = path.resolve(base, rel.replace(/^\/+/, ''));
   if (!file.startsWith(base + path.sep)) return false;
@@ -119,7 +111,8 @@ function serveFile(req, res, root, rel) {
   const isFont = /\/fonts\//.test(file);
   const isAsset = /\/(img|uploads)\//.test(file);
   const isScript = ext === '.js';
-  const cache = isFont
+  const versioned = isScript && url && url.searchParams.get('v') && url.searchParams.get('v') === assets.fileHash('/' + rel.replace(/^\/+/, ''));
+  const cache = isFont || versioned
     ? 'public, max-age=31536000, immutable'
     : isAsset
       ? 'public, max-age=604800, stale-while-revalidate=2592000'
@@ -128,6 +121,10 @@ function serveFile(req, res, root, rel) {
         : 'no-cache';
   const headers = { 'Content-Type': type, ETag: etag, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' };
   if (ext === '.svg') headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'";
+  if (COMPRESSIBLE.test(type) && stat.size > 512 && stat.size < 5e6) {
+    send(res, 200, fs.readFileSync(file), headers, req);
+    return true;
+  }
   res.writeHead(200, headers);
   if (req.method === 'HEAD') { res.end(); return true; }
   fs.createReadStream(file).pipe(res);
@@ -395,6 +392,14 @@ function llmsTxt(req, res, url) {
     'Cache-Control': 'public, max-age=3600, s-maxage=86400',
   }, req);
 }
+function llmsFullTxt(req, res, url) {
+  const c = store.getContent();
+  const origin = seo.siteOrigin(url);
+  send(res, 200, seo.buildLlmsFullTxt(c, origin), {
+    'Content-Type': MIME['.md'],
+    'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+  }, req);
+}
 function manifestWeb(req, res) {
   const c = store.getContent();
   send(res, 200, JSON.stringify(seo.buildManifest(c)), {
@@ -420,6 +425,15 @@ function page(req, res, url) {
     '/mentions-legales': 'mentions', '/confidentialite': 'privacy', '/cgv': 'cgv',
   };
   if (routes[p]) return html(res, 200, views.render(routes[p], c, { url }), req);
+  // 4 pages piliers SEO locales Chartres
+  const hubSlug = p.slice(1);
+  if (HUBS[hubSlug]) return html(res, 200, views.render('hub', c, { url, slug: hubSlug }), req);
+  // 10 fiches dédiées aux gâteaux sur commande (/gateaux/:slug)
+  const cakeMatch = /^\/gateaux\/([\w-]+)$/.exec(p);
+  if (cakeMatch) {
+    const cakeItem = (c.cakes?.items || []).find((x) => x.id === cakeMatch[1]);
+    if (cakeItem) return html(res, 200, views.render('cake', c, { url, cake: cakeItem }), req);
+  }
   const prod = /^\/produit\/([\w-]+)$/.exec(p);
   if (prod) {
     const item = c.products.find((x) => x.id === prod[1] && x.visible !== false);
@@ -438,20 +452,21 @@ const handler = async (req, res) => {
     if (url.pathname === '/robots.txt') return robotsTxt(req, res, url);
     if (url.pathname === '/sitemap.xml') return sitemapXml(req, res, url);
     if (url.pathname === '/llms.txt') return llmsTxt(req, res, url);
+    if (url.pathname === '/llms-full.txt') return llmsFullTxt(req, res, url);
     if (url.pathname === '/manifest.webmanifest') return manifestWeb(req, res);
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
       if (!store.ADMIN) return page(req, res, url);
-      return serveFile(req, res, PUBLIC, 'admin/index.html') || send(res, 404, 'Not found', {}, req);
+      return serveFile(req, res, PUBLIC, 'admin/index.html', url) || send(res, 404, 'Not found', {}, req);
     }
-    if (url.pathname === '/css/site.css') return serveCss(req, res);
+    if (url.pathname === '/css/site.css') return serveCss(req, res, url);
     if (url.pathname.startsWith('/uploads/')) {
       const rel = safeDecode(url.pathname.slice(9));
-      if (rel && serveFile(req, res, store.UPLOADS, rel)) return;
+      if (rel && serveFile(req, res, store.UPLOADS, rel, url)) return;
       return send(res, 404, 'Not found', {}, req);
     }
     if (/\.\w+$/.test(url.pathname)) {
       const rel = safeDecode(url.pathname);
-      if (rel && serveFile(req, res, PUBLIC, rel)) return;
+      if (rel && serveFile(req, res, PUBLIC, rel, url)) return;
       return send(res, 404, 'Not found', {}, req);
     }
     return page(req, res, url);
