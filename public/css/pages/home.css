@@ -4,8 +4,11 @@
 .quickbar { border-bottom: 1px solid var(--line); }
 .quickbar__in {
   display: flex; gap: 18px; overflow-x: auto; scrollbar-width: none;
-  padding: 12px var(--pad); scroll-padding: 0 var(--pad);
+  padding: 10px var(--pad); scroll-padding: 0 var(--pad);
+  -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 86%, transparent 100%);
 }
+.page-home #incontournables { padding-top: 28px; }
 .quickbar__in::-webkit-scrollbar { display: none; }
 .quickbar a {
   flex: none; display: inline-flex; align-items: baseline; gap: 5px;
@@ -61,13 +64,14 @@
 }
 
 @media (min-width: 640px) and (max-width: 959.98px) {
-  .quickbar__in { justify-content: center; }
+  .quickbar__in { justify-content: center; -webkit-mask-image: none; mask-image: none; }
   .hcake { flex: 0 0 38%; }
 }
 
 @media (min-width: 960px) {
   .page-home .hero__img, .page-home .hero__img img { object-position: right center; }
-  .quickbar__in { justify-content: center; gap: 36u; padding: 14u var(--pad); }
+  .quickbar__in { justify-content: center; gap: 36u; padding: 14u var(--pad); -webkit-mask-image: none; mask-image: none; }
+  .page-home #incontournables { padding-top: calc(var(--sec) / 2); }
   .quickbar a { min-height: max(36px, 38u); padding: 6u 2u; }
   .hcake-rail { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); overflow: visible; margin: 0; padding: 0; }
   .hcake { flex: none; border-radius: 170u 170u 18u 18u / 130u 130u 18u 18u; }

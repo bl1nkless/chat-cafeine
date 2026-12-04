@@ -11,7 +11,10 @@
   .hero--center { padding: 44px var(--pad) 12px; }
   .hero--short .hero__media { aspect-ratio: auto; margin: 8px auto 0; width: 82%; max-width: 360px; -webkit-mask-image: none; mask-image: none; }
   .hero__img--contain, .hero__img--contain img { object-fit: contain; }
-  .hero--arch .hero__media { order: 0; margin: 0 0 22px; aspect-ratio: 1 / .95; border-radius: 50% 50% 0 0 / 46% 46% 0 0; overflow: hidden; -webkit-mask-image: none; mask-image: none; }
+  .hero--arch .hero__media { order: 0; margin: 0 0 14px; aspect-ratio: 4 / 3; max-height: 215px; border-radius: 50% 50% 0 0 / 48% 48% 0 0; overflow: hidden; -webkit-mask-image: none; mask-image: none; }
+  .hero--arch .t-h1 { font-size: clamp(28px, 8vw, 36px); line-height: 1.06; }
+  .hero--arch .t-lead { margin-top: 10px; }
+  .hero--arch .btn-row { margin-top: 16px; }
 
   .split { display: flex; flex-direction: column; padding-top: calc(var(--sec) / 2); }
   .split__text { padding: 0 var(--pad); }

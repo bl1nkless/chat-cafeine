@@ -1,4 +1,9 @@
 /* À propos */
+@media (max-width: 959.98px) {
+  .page-about .hero .t-h1 { font-size: clamp(27px, 7.6vw, 35px); line-height: 1.08; }
+  .page-about .hero .t-lead { margin-top: 12px; }
+  .page-about .hero .btn-row { margin-top: 16px; }
+}
 .mascot { display: grid; grid-template-columns: 42% 1fr; align-items: center; gap: 14px; margin: 26px var(--pad) 0; padding: 20px 18px; border-radius: var(--radius); background: var(--bg-alt); }
 .mascot__text .t-body { margin-top: 10px; font-size: var(--fs-sm); }
 .split--place .note { display: inline-flex; }
@@ -19,14 +24,16 @@
   .mascot__text .t-body { margin-top: 14u; font-size: var(--fs-body); }
 }
 
-/* Valeurs : quatre colonnes de texte, avec les petits dessins de la maquette */
-.values { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 16px; }
-.values li { display: grid; align-content: start; gap: 4px; padding-top: 14px; border-top: 1px solid var(--line-strong); }
-.values__img { width: 48px; height: 48px; object-fit: contain; margin-bottom: 8px; }
+/* Valeurs : quatre colonnes avec grandes illustrations SVG artisanales */
+.values { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 16px; }
+.values li { display: grid; align-content: start; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line-strong); }
+.values__ill { width: 92px; height: 92px; margin: 0 0 4px -6px; }
+.values__img { width: 56px; height: 56px; object-fit: contain; margin-bottom: 8px; }
 .values strong { font: 600 var(--fs-h3)/1.2 var(--f-display); color: var(--ink); }
 .values span { font-size: var(--fs-sm); color: var(--muted); line-height: 1.45; }
 @media (min-width: 960px) {
   .values { grid-template-columns: repeat(4, 1fr); gap: 40u; }
-  .values li { padding-top: 22u; gap: 6u; }
+  .values li { padding-top: 22u; gap: 8u; }
+  .values__ill { width: 112u; height: 112u; margin: 0 0 6u -8u; }
   .values__img { width: 64u; height: 64u; margin-bottom: 12u; }
 }

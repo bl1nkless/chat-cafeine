@@ -41,8 +41,14 @@
 .menu-allergens a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 959.98px) {
-  .page-menu .hero { padding-bottom: 20px; }
+  .page-menu .hero { padding-bottom: 18px; }
   .page-menu .hero__media { display: none; }
+  .page-menu .hero__content { position: relative; padding-right: 102px; }
+  .menu-hero-ill { position: absolute; right: -6px; top: 50%; transform: translateY(-50%); width: 104px; height: 104px; pointer-events: none; }
+}
+@media (max-width: 359.98px) {
+  .page-menu .hero__content { padding-right: 84px; }
+  .menu-hero-ill { width: 82px; height: 82px; right: -4px; }
 }
 @media (min-width: 960px) {
   .page-menu .hero--short { min-height: 360u; padding-top: 48u; padding-bottom: 48u; }

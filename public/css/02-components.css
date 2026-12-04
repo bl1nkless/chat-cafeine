@@ -170,6 +170,25 @@ textarea.fld__input { padding: 12px 14px; resize: vertical; line-height: 1.45; }
 .note .i { width: 1.4em; height: 1.4em; color: var(--caramel-ink); }
 .note a { text-decoration: underline; text-underline-offset: 3px; }
 
+/* ---------- Illustrations SVG éditoriales grand format ---------- */
+.ill { display: block; width: 100%; height: auto; overflow: visible; }
+.ill-orn { display: block; width: 180px; height: auto; margin: 0 auto; color: var(--caramel-ink); }
+.ill__steam path { animation: ill-steam 3.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+.ill__steam path:nth-child(2) { animation-delay: .6s; }
+.ill__steam path:nth-child(3) { animation-delay: 1.2s; }
+.ill__float { animation: ill-float 4.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes ill-steam {
+  0%, 100% { transform: translateY(0) scaleY(1); opacity: .55; }
+  50% { transform: translateY(-4px) scaleY(1.06); opacity: 1; }
+}
+@keyframes ill-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ill__steam path, .ill__float { animation: none; }
+}
+
 /* ---------- Questions fréquentes (liste éditoriale minimaliste) ---------- */
 .faq-wrap { max-width: 760px; margin: 0 auto; }
 .faq { border-top: 1px solid var(--line-strong); }
