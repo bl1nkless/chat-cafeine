@@ -23,7 +23,9 @@
 .lang-sw {
   display: inline-flex; align-items: center; padding: 2px; border-radius: 999px;
   border: 1px solid var(--line-strong); background: var(--surface);
+  transition: opacity .15s;
 }
+.lang-sw.is-loading { opacity: .6; pointer-events: none; }
 .lang-sw__btn {
   display: inline-grid; place-items: center; min-width: 30px; height: 28px; padding: 0 8px;
   border-radius: 999px; font: 700 11.5px/1 var(--f-sans); letter-spacing: .04em;
@@ -231,7 +233,7 @@ body.has-cart .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
   .hdr__actions { justify-self: end; margin-left: 0; gap: 10u; }
   .hdr__lang { margin-right: 0; }
   .lang-sw__btn { min-width: 34px; height: 30px; font-size: 12px; }
-  .hdr__cta { height: var(--btn-h-sm); padding: 0 22u; min-width: 150u; font-variant-numeric: tabular-nums; }
+  .hdr__cta { height: var(--btn-h-sm); padding: 0 18u; width: max(186px, 196u); min-width: max(186px, 196u); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
   .ftr { margin-top: 110u; }
   .ftr__wave { height: 40u; }

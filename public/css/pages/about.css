@@ -19,8 +19,10 @@
 }
 
 @media (min-width: 960px) {
+  .page-about .hero .t-h1 { font-size: 56u; line-height: 1.06; }
   .split--why { padding-right: var(--pad); align-items: center; }
   .split--why .split__text { padding-right: 56u; }
+  .split--place { min-height: 540u; }
   .mascot { grid-template-columns: 300u 1fr; gap: 32u; margin: 0; padding: 36u 40u 36u 24u; border-radius: 28u; background: radial-gradient(90% 80% at 40% 55%, #efdcc6, var(--bg-alt) 70%); }
   .mascot__text .t-body { margin-top: 14u; font-size: var(--fs-body); }
 }
@@ -34,7 +36,7 @@
 .values span { font-size: var(--fs-sm); color: var(--muted); line-height: 1.45; }
 @media (min-width: 960px) {
   .values { grid-template-columns: repeat(4, 1fr); gap: 40u; }
-  .values li { padding-top: 22u; gap: 8u; }
+  .values li { padding-top: 22u; gap: 8u; min-height: 250u; }
   .values__ill { width: 112u; height: 112u; margin: 0 0 6u -8u; }
   .values__img { width: 64u; height: 64u; margin-bottom: 12u; }
 }

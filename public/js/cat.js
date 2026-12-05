@@ -25,8 +25,7 @@
     sit_steam:      { sx: 966, sy: 0, sw: 31,  sh: 37,  w: 15.5, h: 18.5, px: 8.19,  py: 13.26, ax: 33.64, ay: -50.7 },
   };
 
-  const IS_RU = (window.CC && window.CC.lang === 'ru') || document.documentElement.lang === 'ru';
-  const QUOTES = IS_RU ? {
+  const QUOTES_RU = {
     idle: [
       'Мрр… опять сладкоежки пришли.',
       'Сначала мой эспрессо, потом дела.',
@@ -71,7 +70,8 @@
       'Раз вы так просите…',
       'Только ради вас.',
     ],
-  } : {
+  };
+  const QUOTES_FR = {
     idle: [
       'Pff… encore des gourmands.',
       'Pas avant mon premier espresso.',
@@ -118,6 +118,13 @@
       'C’est bien parce que c’est vous.',
     ],
   };
+  const isRuLang = () => (window.CC && window.CC.lang === 'ru') || document.documentElement.lang === 'ru';
+  let QUOTES = isRuLang() ? QUOTES_RU : QUOTES_FR;
+  window.addEventListener('cc:lang', () => {
+    QUOTES = isRuLang() ? QUOTES_RU : QUOTES_FR;
+    if (bubbleEl) bubbleEl.classList.remove('is-on');
+    requestAnimationFrame(() => scanPlatforms());
+  });
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rand = (min, max) => min + Math.random() * (max - min);

@@ -81,11 +81,12 @@
    Ordinateur
    ========================================================= */
 @media (min-width: 960px) {
-  .pd { display: grid; grid-template-columns: 1fr 580u; grid-template-rows: auto 1fr; column-gap: 88u; padding: 24u var(--pad) 48u; }
+  .pd { display: grid; grid-template-columns: 1fr 580u; grid-template-rows: auto 1fr; column-gap: 88u; min-height: 690u; padding: 24u var(--pad) 48u; }
+  .pd--cake { min-height: 980u; }
   .pd .crumbs { grid-column: 1 / -1; grid-row: 1; margin-bottom: 28u; gap: 8u; }
   .crumbs .i { width: 13u; height: 13u; }
-  .pd__info { grid-column: 1; grid-row: 2; align-self: center; max-width: 560u; }
-  .pd__media { grid-column: 2; grid-row: 2; margin: 0; max-height: none; aspect-ratio: 1.1 / 1; }
+  .pd__info { grid-column: 1; grid-row: 2; align-self: start; max-width: 560u; }
+  .pd__media { grid-column: 2; grid-row: 2; align-self: start; margin: 0; max-height: none; aspect-ratio: 1.1 / 1; }
   .pd .t-display { margin-top: 8u; font-size: var(--fs-display); }
   .pd .t-lead { margin-top: 20u; }
 

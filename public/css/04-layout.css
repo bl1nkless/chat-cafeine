@@ -36,23 +36,23 @@
 
 /* ---------- Ordinateur ---------- */
 @media (min-width: 960px) {
-  .hero { display: flex; align-items: center; min-height: 560u; padding: 72u var(--pad) 80u; }
-  .hero__content { width: 640u; }
+  .hero { display: flex; align-items: center; height: 600u; min-height: 600u; padding: 48u var(--pad); }
+  .hero__content { width: 615u; }
   .hero__media {
     position: absolute; top: 0; right: 0; bottom: 0; width: calc(var(--gx) + 780u);
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%); mask-image: linear-gradient(90deg, transparent, #000 22%);
   }
   .hero__img, .hero__img img { object-position: left center; }
-  .hero--center { min-height: 0; justify-content: center; padding: 88u var(--pad) 40u; }
+  .hero--center { height: auto; min-height: 0; justify-content: center; padding: 88u var(--pad) 40u; }
   .hero--center .hero__content { width: auto; }
-  .hero--short { min-height: 420u; }
+  .hero--short { height: 360u; min-height: 360u; }
   .hero--short .hero__media { top: 24u; right: calc(var(--pad) - 40u); width: 520u; -webkit-mask-image: none; mask-image: none; }
   .hero__img--contain, .hero__img--contain img { object-fit: contain; object-position: right bottom; }
-  .hero--arch { min-height: 640u; }
+  .hero--arch { height: 640u; min-height: 640u; }
   .hero--arch .hero__media { top: 40u; right: var(--pad); width: 520u; border-radius: 260u 260u 0 0; overflow: hidden; -webkit-mask-image: none; mask-image: none; }
   .hero--arch .hero__img, .hero--arch .hero__img img { object-position: center; }
 
-  .split { display: grid; grid-template-columns: 1fr 1fr; align-items: center; min-height: 480u; margin: calc(var(--sec) / 2) 0; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; align-items: center; min-height: 520u; margin: calc(var(--sec) / 2) 0; }
   .split__text { padding: 40u 72u 40u var(--pad); }
   .split__media { align-self: stretch; -webkit-mask: var(--curve-l) 0 0 / 100% 100%; mask: var(--curve-l) 0 0 / 100% 100%; }
   .split--rev .split__text { padding: 40u var(--pad) 40u 72u; }

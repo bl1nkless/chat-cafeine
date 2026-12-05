@@ -46,8 +46,8 @@
   background: var(--lab); border-radius: 50% 50% 0 0 / 22px 22px 0 0;
 }
 .hcake__badge { font-size: var(--fs-xs); font-weight: 600; opacity: .88; }
-.hcake__name { font: 700 18px/1.15 var(--f-display); color: inherit; margin-top: 6px; }
-.hcake__note { font-size: var(--fs-xs); line-height: 1.35; opacity: .88; margin: 5px 0 12px; }
+.hcake__name { font: 700 18px/1.15 var(--f-display); color: inherit; margin-top: 6px; min-height: 2.3em; display: grid; align-content: center; }
+.hcake__note { font-size: var(--fs-xs); line-height: 1.35; opacity: .88; margin: 5px 0 12px; min-height: 2.7em; }
 .hcake__cta {
   display: inline-grid; place-items: center; min-height: 36px; padding: 0 16px; margin-top: auto;
   border-radius: 999px; background: var(--accent); color: #fff8ef;
@@ -59,6 +59,7 @@
 .h-visit__cat { position: absolute; z-index: 2; left: 4%; bottom: 6%; width: 22%; max-width: 150px; pointer-events: none; }
 
 @media (max-width: 479.98px) {
+  .page-home .hero__content { min-height: 458px; }
   .page-home .hero .btn-row { display: grid; grid-template-columns: 1fr; gap: 10px; }
   .page-home .hero .btn-row .btn { width: 100%; }
 }

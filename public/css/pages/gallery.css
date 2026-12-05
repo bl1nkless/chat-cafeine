@@ -15,7 +15,7 @@
   background: rgba(43, 20, 10, .86); color: #fff8ef;
   font: 600 12px/1.2 var(--f-sans); backdrop-filter: blur(6px);
 }
-.gallery span { display: block; margin-top: 8px; text-align: center; font-size: var(--fs-sm); color: var(--muted); }
+.gallery span { display: block; margin-top: 8px; text-align: center; font-size: var(--fs-sm); line-height: 1.35; min-height: 2.7em; color: var(--muted); }
 
 @media (min-width: 640px) and (max-width: 959.98px) {
   .gallery { grid-template-columns: repeat(3, 1fr); gap: 22px 18px; }
