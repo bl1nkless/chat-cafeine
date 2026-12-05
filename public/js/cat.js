@@ -3,9 +3,9 @@
 // sont interpolées en continu à 60 FPS sans coupure.
 (() => {
   if (typeof window === 'undefined') return;
-  const mq = window.matchMedia('(min-width: 960px)');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   if (reduced.matches) return;
+  const isMobile = () => window.innerWidth < 960;
 
   const GRAVITY = 1580;
 
@@ -157,6 +157,10 @@
     if (!bubbleEl) return;
     clearTimeout(bubbleTimer);
     bubbleEl.textContent = text;
+    const vw = window.innerWidth || 375;
+    const edgePad = isMobile() ? 104 : 130;
+    const shift = state.x < edgePad ? edgePad - state.x : state.x > vw - edgePad ? (vw - edgePad) - state.x : 0;
+    bubbleEl.style.left = `${shift.toFixed(0)}px`;
     bubbleEl.classList.add('is-on');
     bubbleTimer = setTimeout(() => bubbleEl.classList.remove('is-on'), duration);
   }
@@ -177,33 +181,36 @@
   function scanPlatforms() {
     const sx = window.scrollX;
     const sy = window.scrollY;
-    const edge = 120;
-    const maxDocX = Math.max(edge + 60, document.documentElement.clientWidth - edge);
+    const mob = isMobile();
+    const edge = mob ? 28 : 96;
+    const minTop = mob ? 102 : 120;
+    const minW = mob ? 76 : 96;
+    const maxDocX = Math.max(edge + 44, document.documentElement.clientWidth - edge);
     const list = [];
 
-    // Zones de texte à ne pas recouvrir par le chat (en-têtes de section, liens « voir tout », contenu hero, étapes).
-    const textBoxes = [...document.querySelectorAll('.sh__text, .sh .link-more, .hero__content, .steps ol')].map((el) => {
-      const r = el.getBoundingClientRect();
-      return { left: r.left + sx - 24, right: r.right + sx + 24, top: r.top + sy, bottom: r.bottom + sy };
-    });
-    const overlapsTextAbove = (x1, x2, topY) => textBoxes.some((b) =>
-      x2 > b.left && x1 < b.right && b.bottom > topY - 92 && b.top < topY + 12
-    );
+    // Évite uniquement de recouvrir directement le titre principal H1.
+    const h1El = document.querySelector('main h1');
+    const h1Box = h1El ? (() => {
+      const r = h1El.getBoundingClientRect();
+      return { left: r.left + sx - 16, right: r.right + sx + 16, top: r.top + sy, bottom: r.bottom + sy };
+    })() : null;
+    const overlapsH1 = (x1, x2, topY) => h1Box && x2 > h1Box.left && x1 < h1Box.right && h1Box.bottom > topY - 58 && h1Box.top < topY + 6;
 
-    // Exclut .hero--arch .hero__media (trop proche de l'en-tête collant en haut de page).
-    document.querySelectorAll('.pc__img, .cake__img, .pd__media').forEach((el) => {
+    // Arches & photos de douceurs sur toutes les pages (accueil, menu, gâteaux, galerie, fiches, hubs)
+    document.querySelectorAll('.pc__img, .cake__img, .hcake__img, .mi__img, .pd__media, .hub-cake__img, .gallery li button, .hero--arch .hero__media').forEach((el) => {
       const r = el.getBoundingClientRect();
-      if (r.width < 110 || r.height < 100) return;
+      if (r.width < minW || r.height < 72) return;
       const left = r.left + sx;
       const right = r.right + sx;
       const top = r.top + sy;
-      if (top < 175) return;
-      const minX = Math.max(left + 36, edge);
-      const maxX = Math.min(right - 36, maxDocX);
-      if (maxX - minX < 36) return;
-      if (overlapsTextAbove(minX, maxX, top)) return;
+      if (top < minTop) return;
+      const pad = Math.min(mob ? 18 : 30, r.width * 0.22);
+      const minX = Math.max(left + pad, edge);
+      const maxX = Math.min(right - pad, maxDocX);
+      if (maxX - minX < 24) return;
+      if (overlapsH1(minX, maxX, top)) return;
       const rx = r.width * 0.5;
-      const ry = r.height * 0.463;
+      const ry = r.height * 0.42;
       const cx = left + rx;
       list.push({
         kind: 'arch',
@@ -213,30 +220,30 @@
         maxX,
         top,
         getY(x) {
-          const u = clamp((x - cx) / rx, -0.84, 0.84);
+          const u = clamp((x - cx) / rx, -0.82, 0.82);
           return top + ry * (1 - Math.sqrt(Math.max(0, 1 - u * u))) + 4;
         },
         getSlope(x) {
-          const u = clamp((x - cx) / rx, -0.78, 0.78);
+          const u = clamp((x - cx) / rx, -0.76, 0.76);
           const d = Math.sqrt(Math.max(0.1, 1 - u * u));
-          return Math.atan2((ry / rx) * (u / d), 1) * 0.45;
+          return Math.atan2((ry / rx) * (u / d), 1) * 0.42;
         },
       });
     });
 
-    // Surfaces décoratives sûres uniquement (jamais sur les boutons d'action ou la barre de catégories).
-    document.querySelectorAll('.panel, .note, .split__media, .mascot, .layers, .ftr').forEach((el) => {
+    // Surfaces planes sûres (jamais sur les boutons CTA pour ne pas gêner les clics)
+    document.querySelectorAll('.panel, .note, .menu-custom, .custom-cta, .split__media, .mascot, .layers, .map, .quickbar, .ftr').forEach((el) => {
       const r = el.getBoundingClientRect();
-      if (r.width < 140 || r.height < 36) return;
+      if (r.width < 120 || r.height < 32) return;
       const left = r.left + sx;
       const right = r.right + sx;
       const top = r.top + sy;
-      if (top < 175) return;
-      const pad = Math.min(40, r.width * 0.2);
+      if (top < minTop) return;
+      const pad = Math.min(mob ? 24 : 40, r.width * 0.18);
       const minX = Math.max(left + pad, edge);
       const maxX = Math.min(right - pad, maxDocX);
-      if (maxX - minX < 48) return;
-      if (overlapsTextAbove(minX, maxX, top)) return;
+      if (maxX - minX < 36) return;
+      if (overlapsH1(minX, maxX, top)) return;
       list.push({
         kind: 'flat',
         left,
@@ -255,7 +262,8 @@
   function getVisiblePlatforms() {
     const sy = window.scrollY;
     const vh = window.innerHeight;
-    return platforms.filter((p) => p.top >= sy + 175 && p.top <= sy + vh - 24);
+    const topLim = isMobile() ? 100 : 120;
+    return platforms.filter((p) => p.top >= sy + topLim && p.top <= sy + vh - 24);
   }
 
   function setMode(mode, duration = 3.5) {
@@ -319,53 +327,48 @@
 
   function decideNext() {
     if (!state.plat) {
-      if (!jumpToNeighbor()) setMode('sit', 3.5);
+      if (!jumpToNeighbor()) setMode('sit', 1.8);
       return;
     }
 
-    // Après s'être étiré, il se couche en « буханочка » ou part marcher
+    // Après s'être étiré, il saute aussitôt vers une autre carte
     if (state.mode === 'stretch') {
-      if (Math.random() < 0.55) {
-        setMode('loaf', rand(5.5, 8.5));
-      } else {
-        setMode('waffle', rand(4.8, 7.5));
-      }
+      if (jumpToNeighbor()) return;
+      setMode('sit', rand(1.6, 2.6));
       return;
     }
 
     const r = Math.random();
     const span = state.plat.maxX - state.plat.minX;
 
-    // 34% : sauter sur une carte voisine
-    if (r < 0.34) {
+    // 62% : bondir activement vers une autre carte ou plateforme visible
+    if (r < 0.62) {
       if (jumpToNeighbor()) return;
     }
 
-    // 32% : marcher avec accélération et freinage fluides
-    if (r < 0.66 && span > 46) {
+    // 22% : marcher sur la plateforme actuelle avant le prochain saut
+    if (r < 0.84 && span > 34) {
       const mid = (state.plat.minX + state.plat.maxX) * 0.5;
-      state.targetX = state.x < mid ? rand(mid + 10, state.plat.maxX) : rand(state.plat.minX, mid - 10);
+      state.targetX = state.x < mid ? rand(mid + 6, state.plat.maxX) : rand(state.plat.minX, mid - 6);
       state.dir = state.targetX >= state.x ? 1 : -1;
-      setMode('walk', 6.0);
+      setMode('walk', 3.4);
       return;
     }
 
-    // 34% : animations expressives variées
+    // 16% : courte pause expressive (café, étirement ou mini sieste) puis il repart sauter
     const roll = Math.random();
-    if (roll < 0.25) {
-      if (Math.random() < 0.4) say(pick(QUOTES.idle), 2700);
-      setMode('sit', rand(3.6, 6.0));
-    } else if (roll < 0.52) {
-      if (Math.random() < 0.5) say(pick(QUOTES.sip), 2500);
-      setMode('sip', rand(3.8, 5.8));
-    } else if (roll < 0.74) {
-      if (Math.random() < 0.55) say(pick(QUOTES.waffle), 2700);
-      setMode('waffle', rand(4.8, 7.5));
-    } else if (roll < 0.90) {
-      if (Math.random() < 0.4) say(pick(QUOTES.stretch), 2300);
-      setMode('stretch', 2.2);
+    if (roll < 0.32) {
+      if (Math.random() < 0.45) say(pick(QUOTES.idle), 2400);
+      setMode('sit', rand(1.6, 2.8));
+    } else if (roll < 0.62) {
+      if (Math.random() < 0.5) say(pick(QUOTES.sip), 2300);
+      setMode('sip', rand(2.0, 3.0));
+    } else if (roll < 0.82) {
+      if (Math.random() < 0.45) say(pick(QUOTES.stretch), 2000);
+      setMode('stretch', 1.6);
     } else {
-      setMode('loaf', rand(5.5, 8.8));
+      if (Math.random() < 0.45) say(pick(QUOTES.waffle), 2200);
+      setMode('waffle', rand(2.2, 3.2));
     }
   }
 
@@ -417,15 +420,18 @@
     if (state.mode !== 'jump' && state.mode !== 'wiggle') {
       const sy = window.scrollY;
       const vh = window.innerHeight;
-      if (state.y < sy + 145 || state.y > sy + vh + 40) {
+      const topLimit = isMobile() ? 96 : 118;
+      if (state.y < sy + topLimit || state.y > sy + vh + 30) {
         state.offscreenTime += dt;
-        if (state.offscreenTime > 0.3) {
+        if (state.offscreenTime > 0.25) {
           state.offscreenTime = 0;
+          scanPlatforms();
           const visible = getVisiblePlatforms();
           if (visible.length) {
             const chosen = pick(visible);
             const dx = clamp(rand(chosen.minX, chosen.maxX), chosen.minX, chosen.maxX);
-            state.x = clamp(dx + rand(-110, 110), 80, window.innerWidth - 80);
+            const padX = isMobile() ? 28 : 80;
+            state.x = clamp(dx + rand(-90, 90), padX, Math.max(padX + 20, window.innerWidth - padX));
             state.y = state.y < sy + 40 ? sy + 60 : sy + vh - 12;
             prepareJump(chosen, dx, chosen.getY(dx));
             return;
@@ -627,7 +633,14 @@
         state.slope = state.plat.getSlope(state.x);
       }
       if (state.modeTime >= state.modeDuration) {
-        setMode(pick(['sit', 'sip', 'walk']), rand(3.5, 5.8));
+        if (Math.random() < 0.45 && state.plat && (state.plat.maxX - state.plat.minX) > 34) {
+          const mid = (state.plat.minX + state.plat.maxX) * 0.5;
+          state.targetX = state.x < mid ? rand(mid + 6, state.plat.maxX) : rand(state.plat.minX, mid - 6);
+          state.dir = state.targetX >= state.x ? 1 : -1;
+          setMode('walk', 2.8);
+        } else {
+          setMode(pick(['sit', 'sip']), rand(1.4, 2.4));
+        }
       }
     }
 
@@ -880,7 +893,7 @@
   }
 
   function onResize() {
-    if (mq.matches) scanPlatforms();
+    scanPlatforms();
   }
 
   function onVisibility() {
@@ -914,7 +927,7 @@
   }
 
   function init() {
-    if (!mq.matches || root) return;
+    if (root) return;
     buildDOM();
     scanPlatforms();
 
@@ -931,29 +944,11 @@
     window.addEventListener('dblclick', onDblClick);
     document.addEventListener('visibilitychange', onVisibility);
 
-    introTimer = setTimeout(() => say(pick(QUOTES.idle), 2800), 900);
-    setMode('sit', 3.4);
+    introTimer = setTimeout(() => say(pick(QUOTES.idle), 2400), 700);
+    setMode('sit', 1.3);
     lastTime = performance.now();
     rafId = requestAnimationFrame(loop);
   }
-
-  function destroy() {
-    if (!root) return;
-    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-    clearTimeout(introTimer);
-    clearTimeout(bubbleTimer);
-    window.removeEventListener('load', scanPlatforms);
-    window.removeEventListener('resize', onResize);
-    window.removeEventListener('dblclick', onDblClick);
-    document.removeEventListener('visibilitychange', onVisibility);
-    root.remove();
-    root = null;
-  }
-
-  mq.addEventListener('change', (e) => {
-    if (e.matches) init();
-    else destroy();
-  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init, { once: true });
