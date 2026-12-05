@@ -26,9 +26,9 @@
   --ok: #5d7d46;
   --danger: #b3261e;
 
-  /* Polices */
-  --f-display: 'Fraunces', Georgia, serif;
-  --f-sans: 'DM Sans', 'Helvetica Neue', Arial, sans-serif;
+  /* Polices : Vollkorn (titres artisanaux FR/RU) + Golos Text (corps lisible FR/RU) */
+  --f-display: 'Vollkorn', Georgia, serif;
+  --f-sans: 'Golos Text', -apple-system, 'Helvetica Neue', Arial, sans-serif;
 
   /* Échelle (mobile) */
   --fs-display: clamp(50px, 15vw, 66px);

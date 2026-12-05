@@ -667,9 +667,9 @@
       const sample = targetLang === 'ru' ? 'Я' : 'A';
       const fontReady = document.fonts
         ? Promise.allSettled([
-            document.fonts.load(`500 20px "DM Sans"`, sample),
-            document.fonts.load(`700 32px "Fraunces"`, sample),
-            document.fonts.load(`italic 500 18px "Fraunces"`, sample),
+            document.fonts.load('500 20px "Golos Text"', sample),
+            document.fonts.load('700 32px "Vollkorn"', sample),
+            document.fonts.load('italic 500 18px "Vollkorn"', sample),
           ])
         : Promise.resolve();
       const [resp] = await Promise.all([
