@@ -290,10 +290,10 @@
     const dx = state.targetX - state.x;
     const dy = state.targetY - state.y;
     const dist = Math.hypot(dx, dy);
-    let T = clamp(0.45 + dist / 880, 0.46, 0.85);
+    let T = clamp(0.54 + dist / 820, 0.56, 0.92);
     let vy = (dy - 0.5 * GRAVITY * T * T) / T;
-    if (vy > -210) {
-      T = clamp(T + 0.14, 0.52, 0.90);
+    if (vy > -200) {
+      T = clamp(T + 0.14, 0.62, 0.96);
       vy = (dy - 0.5 * GRAVITY * T * T) / T;
     }
     state.flightDuration = T;
@@ -327,48 +327,47 @@
 
   function decideNext() {
     if (!state.plat) {
-      if (!jumpToNeighbor()) setMode('sit', 1.8);
+      if (!jumpToNeighbor()) setMode('sit', 3.6);
       return;
     }
 
-    // Après s'être étiré, il saute aussitôt vers une autre carte
+    // Après s'être étiré, petite pause tranquille avant de repartir
     if (state.mode === 'stretch') {
-      if (jumpToNeighbor()) return;
-      setMode('sit', rand(1.6, 2.6));
+      setMode(Math.random() < 0.5 ? 'loaf' : 'sit', rand(4.2, 6.8));
       return;
     }
 
     const r = Math.random();
     const span = state.plat.maxX - state.plat.minX;
 
-    // 62% : bondir activement vers une autre carte ou plateforme visible
-    if (r < 0.62) {
+    // 32% : saut tranquille vers une autre carte visible
+    if (r < 0.32) {
       if (jumpToNeighbor()) return;
     }
 
-    // 22% : marcher sur la plateforme actuelle avant le prochain saut
-    if (r < 0.84 && span > 34) {
+    // 30% : marche posée sur la plateforme actuelle
+    if (r < 0.62 && span > 36) {
       const mid = (state.plat.minX + state.plat.maxX) * 0.5;
       state.targetX = state.x < mid ? rand(mid + 6, state.plat.maxX) : rand(state.plat.minX, mid - 6);
       state.dir = state.targetX >= state.x ? 1 : -1;
-      setMode('walk', 3.4);
+      setMode('walk', 5.2);
       return;
     }
 
-    // 16% : courte pause expressive (café, étirement ou mini sieste) puis il repart sauter
+    // 38% : pauses calmes (café, détente, étirement ou sieste)
     const roll = Math.random();
     if (roll < 0.32) {
-      if (Math.random() < 0.45) say(pick(QUOTES.idle), 2400);
-      setMode('sit', rand(1.6, 2.8));
+      if (Math.random() < 0.38) say(pick(QUOTES.idle), 2700);
+      setMode('sit', rand(3.6, 5.8));
     } else if (roll < 0.62) {
-      if (Math.random() < 0.5) say(pick(QUOTES.sip), 2300);
-      setMode('sip', rand(2.0, 3.0));
-    } else if (roll < 0.82) {
-      if (Math.random() < 0.45) say(pick(QUOTES.stretch), 2000);
-      setMode('stretch', 1.6);
+      if (Math.random() < 0.45) say(pick(QUOTES.sip), 2600);
+      setMode('sip', rand(3.8, 5.6));
+    } else if (roll < 0.80) {
+      if (Math.random() < 0.4) say(pick(QUOTES.stretch), 2300);
+      setMode('stretch', 2.2);
     } else {
-      if (Math.random() < 0.45) say(pick(QUOTES.waffle), 2200);
-      setMode('waffle', rand(2.2, 3.2));
+      if (Math.random() < 0.4) say(pick(QUOTES.waffle), 2600);
+      setMode('loaf', rand(4.5, 6.8));
     }
   }
 
@@ -459,7 +458,7 @@
     if (state.mode === 'walk') {
       const dx = state.targetX - state.x;
       const dist = Math.abs(dx);
-      const maxSpeed = 76;
+      const maxSpeed = 62;
       // Ralentit doucement en approchant de la cible
       const desiredSpeed = dist < 42 ? maxSpeed * clamp(dist / 42, 0.18, 1) : maxSpeed;
       state.walkSpeed = damp(state.walkSpeed, desiredSpeed, 10, dt);
@@ -633,13 +632,13 @@
         state.slope = state.plat.getSlope(state.x);
       }
       if (state.modeTime >= state.modeDuration) {
-        if (Math.random() < 0.45 && state.plat && (state.plat.maxX - state.plat.minX) > 34) {
+        if (Math.random() < 0.35 && state.plat && (state.plat.maxX - state.plat.minX) > 36) {
           const mid = (state.plat.minX + state.plat.maxX) * 0.5;
           state.targetX = state.x < mid ? rand(mid + 6, state.plat.maxX) : rand(state.plat.minX, mid - 6);
           state.dir = state.targetX >= state.x ? 1 : -1;
-          setMode('walk', 2.8);
+          setMode('walk', 4.4);
         } else {
-          setMode(pick(['sit', 'sip']), rand(1.4, 2.4));
+          setMode(pick(['sit', 'sip']), rand(3.2, 5.2));
         }
       }
     }
@@ -944,8 +943,8 @@
     window.addEventListener('dblclick', onDblClick);
     document.addEventListener('visibilitychange', onVisibility);
 
-    introTimer = setTimeout(() => say(pick(QUOTES.idle), 2400), 700);
-    setMode('sit', 1.3);
+    introTimer = setTimeout(() => say(pick(QUOTES.idle), 2600), 1100);
+    setMode('sit', 3.2);
     lastTime = performance.now();
     rafId = requestAnimationFrame(loop);
   }
