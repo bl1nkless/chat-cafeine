@@ -41,7 +41,7 @@
 .hcake__img img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease; }
 .hcake:hover .hcake__img img { transform: scale(1.05); }
 .hcake__body {
-  position: relative; flex: 1; margin-top: -20px; padding: 18px 14px 16px;
+  position: relative; flex: 1; margin-top: -26px; padding: 20px 14px 16px;
   display: flex; flex-direction: column; align-items: center; text-align: center;
   background: var(--lab); border-radius: 50% 50% 0 0 / 22px 22px 0 0;
 }
@@ -76,7 +76,7 @@
   .quickbar a { min-height: max(36px, 38u); padding: 6u 2u; }
   .hcake-rail { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); overflow: visible; margin: 0; padding: 0; }
   .hcake { flex: none; border-radius: 170u 170u 18u 18u / 130u 130u 18u 18u; }
-  .hcake__body { margin-top: -24u; padding: 22u 16u 20u; border-radius: 50% 50% 0 0 / 26u 26u 0 0; }
+  .hcake__body { margin-top: -30u; padding: 24u 16u 20u; border-radius: 50% 50% 0 0 / 26u 26u 0 0; }
   .hcake__name { font-size: var(--fs-h3); }
   .hcake__cta { margin-top: auto; }
   .hcake__note { margin-bottom: 14u; }
