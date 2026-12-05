@@ -1,9 +1,17 @@
 /* Fiche produit */
 
-/* ---------- En-tête : texte + achat à gauche, photo en arche à droite ---------- */
+/* ---------- En-tête : texte + achat à gauche, grande photo en arche à droite ---------- */
 .pd { display: flex; flex-direction: column; padding: 10px var(--pad) 8px; }
-.pd .crumbs { order: 0; margin-bottom: 8px; }
-.pd__media { order: 1; margin: 2px 0 14px; aspect-ratio: 4 / 3; max-height: 228px; overflow: hidden; background: var(--bg-alt); border-radius: 50% 50% var(--radius) var(--radius) / 52% 52% var(--radius) var(--radius); }
+.pd__bar { order: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 10px; }
+.pd__bar .crumbs { margin-bottom: 0; }
+.back-link {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface);
+  font: 600 var(--fs-sm)/1 var(--f-sans); color: var(--ink); white-space: nowrap;
+  transition: border-color .18s, background-color .18s;
+}
+.back-link:hover { border-color: var(--ink); background: #fffdf9; }
+.pd__media { order: 1; margin: 2px 0 16px; aspect-ratio: 4 / 3.2; max-height: 280px; overflow: hidden; background: var(--bg-alt); border-radius: 50% 50% var(--radius) var(--radius) / 48% 48% var(--radius) var(--radius); }
 .pd__media img { width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .pd__info { order: 2; }
 .pd .t-display { margin-top: 2px; font-size: clamp(32px, 9.2vw, 46px); }
@@ -70,10 +78,10 @@
    Tablette (680px – 959px) : fiche produit en 2 colonnes au-dessus de la ligne de flottaison
    ========================================================= */
 @media (min-width: 680px) and (max-width: 959.98px) {
-  .pd { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; column-gap: 32px; align-items: start; padding: 20px var(--pad) 24px; }
-  .pd .crumbs { grid-column: 1 / -1; grid-row: 1; order: 0; }
+  .pd { display: grid; grid-template-columns: 1fr 1.12fr; grid-template-rows: auto 1fr; column-gap: 32px; align-items: start; padding: 20px var(--pad) 24px; }
+  .pd__bar { grid-column: 1 / -1; grid-row: 1; order: 0; margin-bottom: 16px; }
   .pd__info { grid-column: 1; grid-row: 2; order: 0; }
-  .pd__media { grid-column: 2; grid-row: 2; order: 0; margin: 0; max-height: none; aspect-ratio: 1.1 / 1; }
+  .pd__media { grid-column: 2; grid-row: 2; order: 0; margin: 0; max-height: none; aspect-ratio: 1 / 1.05; }
   .pd .t-display { font-size: clamp(40px, 6vw, 54px); }
 }
 
@@ -81,12 +89,12 @@
    Ordinateur
    ========================================================= */
 @media (min-width: 960px) {
-  .pd { display: grid; grid-template-columns: 1fr 580u; grid-template-rows: auto 1fr; column-gap: 88u; min-height: 690u; padding: 24u var(--pad) 48u; }
-  .pd--cake { min-height: 980u; }
-  .pd .crumbs { grid-column: 1 / -1; grid-row: 1; margin-bottom: 28u; gap: 8u; }
+  .pd { display: grid; grid-template-columns: minmax(0, 1fr) 680u; grid-template-rows: auto 1fr; column-gap: 64u; min-height: 740u; padding: 24u var(--pad) 56u; }
+  .pd--cake { min-height: 860u; }
+  .pd__bar { grid-column: 1 / -1; grid-row: 1; margin-bottom: 24u; gap: 10u 20u; }
   .crumbs .i { width: 13u; height: 13u; }
-  .pd__info { grid-column: 1; grid-row: 2; align-self: start; max-width: 560u; }
-  .pd__media { grid-column: 2; grid-row: 2; align-self: start; margin: 0; max-height: none; aspect-ratio: 1.1 / 1; }
+  .pd__info { grid-column: 1; grid-row: 2; align-self: start; max-width: 540u; }
+  .pd__media { grid-column: 2; grid-row: 2; align-self: start; margin: 0; max-height: none; aspect-ratio: 1 / 1.06; }
   .pd .t-display { margin-top: 8u; font-size: var(--fs-display); }
   .pd--cake .t-display { font-size: 68u; line-height: 1.06; }
   .pd .t-lead { margin-top: 20u; }

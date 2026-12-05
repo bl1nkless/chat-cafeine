@@ -117,7 +117,7 @@
       b.hidden = n === 0;
       if (pop && n > 0) { b.classList.remove('is-pop'); void b.offsetWidth; b.classList.add('is-pop'); }
     });
-    $$('[data-cart-label]').forEach((l) => { l.textContent = n ? `${tr.cartLabel || 'Panier'} · ${sum}` : l.dataset.empty; });
+    $$('[data-cart-label]').forEach((l) => { l.textContent = n ? `${tr.cartLabel || 'Panier'} (${sum})` : l.dataset.empty; });
     $$('[data-buy-id]').forEach((el) => {
       const q = cart.find((i) => i.id === el.dataset.buyId)?.qty || 0;
       el.querySelector('.add__btn').hidden = q > 0;
@@ -127,7 +127,7 @@
     $$('[data-in-cart]').forEach((el) => {
       const q = cart.find((i) => i.id === el.dataset.inCart)?.qty || 0;
       el.hidden = q === 0;
-      el.innerHTML = q ? `${esc(tr.inCartPre || 'Déjà')} ${q} ${esc(tr.inCartMid || 'dans votre panier')} · <button type="button" data-open-cart>${esc(tr.viewCart || 'Voir le panier')}</button>` : '';
+      el.innerHTML = q ? `${esc(tr.inCartPre || 'Déjà')} ${q} ${esc(tr.inCartMid || 'dans votre panier')} — <button type="button" data-open-cart>${esc(tr.viewCart || 'Voir le panier')}</button>` : '';
     });
     const bar = $('[data-cartbar]');
     if (bar) {
@@ -196,11 +196,11 @@
     const openDays = getOpenDays();
     const from = toMin(CC.openFrom || '09:00'), to = toMin(CC.openTo || '18:30');
     const { day, min } = parisNow();
-    if (openDays.includes(day) && min >= from && min < to) return { open: true, text: `${tr.openUntil || 'Ouvert · jusqu’à'} ${hhmm(to)}` };
-    if (openDays.includes(day) && min < from) return { open: false, text: `${tr.closedAt || 'Fermé · ouvre à'} ${hhmm(from)}` };
+    if (openDays.includes(day) && min >= from && min < to) return { open: true, text: `${tr.openUntil || 'Ouvert jusqu’à'} ${hhmm(to)}` };
+    if (openDays.includes(day) && min < from) return { open: false, text: `${tr.closedAt || 'Fermé, ouvre à'} ${hhmm(from)}` };
     for (let i = 1; i <= 7; i++) {
       const d = (day + i) % 7;
-      if (openDays.includes(d)) return { open: false, text: `${tr.closedDay || 'Fermé · ouvre'} ${i === 1 ? (tr.tomorrow || 'demain') : days[d]} ${tr.closedAtWord || 'à'} ${hhmm(from)}` };
+      if (openDays.includes(d)) return { open: false, text: `${tr.closedDay || 'Fermé, ouvre'} ${i === 1 ? (tr.tomorrow || 'demain') : days[d]} ${tr.closedAtWord || 'à'} ${hhmm(from)}` };
     }
     return { open: false, text: tr.closed || 'Fermé' };
   }
@@ -516,7 +516,7 @@
         $('[data-cart-empty]').hidden = true;
         $('[data-cart-done]').hidden = false;
         $('[data-cart-wa-again]').href = link;
-        $('[data-cart-done-text]').textContent = `${tCur.cartDonePrefix || 'Total :'} ${sum}${d ? ` · ${tCur.cartDonePickup || 'Retrait prévu le'} ${d}${tVal ? ` ${tCur.waAt || 'à'} ${tVal}` : ''}` : ''}. ${tCur.cartDoneTail || ''}`;
+        $('[data-cart-done-text]').textContent = `${tCur.cartDonePrefix || 'Total :'} ${sum}${d ? `. ${tCur.cartDonePickup || 'Retrait prévu le'} ${d}${tVal ? ` ${tCur.waAt || 'à'} ${tVal}` : ''}` : ''}. ${tCur.cartDoneTail || ''}`;
       });
     }
 
