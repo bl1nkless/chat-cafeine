@@ -231,6 +231,7 @@
 }
 
 @media (min-width: 960px) {
+  .page-cakes .hero .t-h1 { font-size: 58u; line-height: 1.06; }
   .cakes { display: flex; flex-wrap: wrap; justify-content: center; gap: 36u 40u; padding: 0 60u; }
   .cake { flex: 0 0 calc((100% - 80u) / 3); min-height: 0; height: 544u; border-radius: 190u 190u 18u 18u; }
   .cake__img { aspect-ratio: auto; height: 340u; flex: none; }

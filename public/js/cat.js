@@ -235,22 +235,26 @@
     const sx = window.scrollX;
     const sy = window.scrollY;
     const mob = isMobile();
-    const edge = mob ? 28 : 96;
-    const minTop = mob ? 102 : 120;
-    const minW = mob ? 76 : 96;
+    const edge = mob ? 36 : 96;
+    const minTop = mob ? 190 : 215;
+    const minW = mob ? 84 : 96;
+    const headH = mob ? 64 : 88;
     const maxDocX = Math.max(edge + 44, document.documentElement.clientWidth - edge);
     const list = [];
 
-    // Évite uniquement de recouvrir directement le titre principal H1.
-    const h1El = document.querySelector('main h1');
-    const h1Box = h1El ? (() => {
-      const r = h1El.getBoundingClientRect();
-      return { left: r.left + sx - 16, right: r.right + sx + 16, top: r.top + sy, bottom: r.bottom + sy };
-    })() : null;
-    const overlapsH1 = (x1, x2, topY) => h1Box && x2 > h1Box.left && x1 < h1Box.right && h1Box.bottom > topY - 58 && h1Box.top < topY + 6;
+    // Évite de recouvrir les titres, sous-titres, fils d'Ariane et étiquettes de gâteaux.
+    const avoidBoxes = [];
+    document.querySelectorAll('main h1, main .sh, main .crumbs, main .cake__label').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 10 || r.height < 10) return;
+      avoidBoxes.push({ left: r.left + sx - 12, right: r.right + sx + 12, top: r.top + sy, bottom: r.bottom + sy });
+    });
+    const overlapsText = (x1, x2, topY) => avoidBoxes.some(
+      (b) => x2 > b.left && x1 < b.right && b.bottom > topY - headH && b.top < topY + 6
+    );
 
-    // Arches & photos de douceurs sur toutes les pages (accueil, menu, gâteaux, galerie, fiches, hubs)
-    document.querySelectorAll('.pc__img, .cake__img, .hcake__img, .mi__img, .pd__media, .hub-cake__img, .gallery li button, .hero--arch .hero__media').forEach((el) => {
+    // Arches & photos dégagées (sans les vignettes collées aux titres ou sous l'en-tête collant)
+    document.querySelectorAll('.pc__img, .cake__img, .hcake__img, .hub-cake__img, .gallery li button').forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width < minW || r.height < 72) return;
       const left = r.left + sx;
@@ -261,7 +265,7 @@
       const minX = Math.max(left + pad, edge);
       const maxX = Math.min(right - pad, maxDocX);
       if (maxX - minX < 24) return;
-      if (overlapsH1(minX, maxX, top)) return;
+      if (overlapsText(minX, maxX, top)) return;
       const rx = r.width * 0.5;
       const ry = r.height * 0.42;
       const cx = left + rx;
@@ -285,7 +289,7 @@
     });
 
     // Surfaces planes sûres (jamais sur les boutons CTA pour ne pas gêner les clics)
-    document.querySelectorAll('.panel, .note, .menu-custom, .custom-cta, .split__media, .mascot, .layers, .map, .quickbar, .ftr').forEach((el) => {
+    document.querySelectorAll('.panel, .menu-custom, .menu-allergens, .custom-cta, .split__media, .mascot, .layers, .map, .quickbar, .ftr').forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width < 120 || r.height < 32) return;
       const left = r.left + sx;
@@ -296,7 +300,7 @@
       const minX = Math.max(left + pad, edge);
       const maxX = Math.min(right - pad, maxDocX);
       if (maxX - minX < 36) return;
-      if (overlapsH1(minX, maxX, top)) return;
+      if (overlapsText(minX, maxX, top)) return;
       list.push({
         kind: 'flat',
         left,
@@ -315,8 +319,9 @@
   function getVisiblePlatforms() {
     const sy = window.scrollY;
     const vh = window.innerHeight;
-    const topLim = isMobile() ? 100 : 120;
-    return platforms.filter((p) => p.top >= sy + topLim && p.top <= sy + vh - 24);
+    const topLim = isMobile() ? 180 : 210;
+    const botLim = isMobile() ? 92 : 36;
+    return platforms.filter((p) => p.top >= sy + topLim && p.top <= sy + vh - botLim);
   }
 
   function setMode(mode, duration = 3.5) {

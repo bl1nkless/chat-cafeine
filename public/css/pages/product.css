@@ -88,6 +88,7 @@
   .pd__info { grid-column: 1; grid-row: 2; align-self: start; max-width: 560u; }
   .pd__media { grid-column: 2; grid-row: 2; align-self: start; margin: 0; max-height: none; aspect-ratio: 1.1 / 1; }
   .pd .t-display { margin-top: 8u; font-size: var(--fs-display); }
+  .pd--cake .t-display { font-size: 68u; line-height: 1.06; }
   .pd .t-lead { margin-top: 20u; }
 
   .buy { margin-top: 32u; padding-top: 26u; }

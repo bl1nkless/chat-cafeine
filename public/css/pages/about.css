@@ -19,7 +19,7 @@
 }
 
 @media (min-width: 960px) {
-  .page-about .hero .t-h1 { font-size: 56u; line-height: 1.06; }
+  .page-about .hero .t-h1 { font-size: 50u; line-height: 1.08; }
   .split--why { padding-right: var(--pad); align-items: center; }
   .split--why .split__text { padding-right: 56u; }
   .split--place { min-height: 540u; }

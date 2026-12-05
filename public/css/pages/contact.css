@@ -14,7 +14,7 @@
 .map { position: relative; display: block; overflow: hidden; border-radius: var(--radius); }
 .map img { width: 100%; transition: transform .5s; }
 .map:hover img { transform: scale(1.03); }
-.map__cta { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: rgba(43, 20, 10, .88); color: #fff; font-size: 12.5px; font-weight: 600; }
+.map__cta { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: rgba(43, 20, 10, .88); color: #fff; font-size: 12.5px; font-weight: 600; }
 .map__cta .i { width: 14px; height: 14px; }
 .band { margin-top: calc(var(--sec) / 2); max-height: 230px; overflow: hidden; }
 .band img { width: 100%; height: 230px; object-fit: cover; }

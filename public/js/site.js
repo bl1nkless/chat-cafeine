@@ -729,6 +729,9 @@
         if (cur && nxt) cur.replaceWith(document.adoptNode(nxt));
       };
       swap('.topbar');
+      const curLogo = document.querySelector('.hdr__logo');
+      const nxtLogo = doc.querySelector('.hdr__logo');
+      if (curLogo && nxtLogo) curLogo.setAttribute('aria-label', nxtLogo.getAttribute('aria-label') || '');
       swap('.hdr__nav');
       swap('.hdr__actions');
       if (newMain) {
