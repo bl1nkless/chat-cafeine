@@ -11,6 +11,7 @@ const auth = require('./lib/auth');
 const views = require('./lib/views');
 const seo = require('./lib/seo');
 const assets = require('./lib/assets');
+const i18n = require('./lib/i18n');
 const { HUBS } = require('./lib/hubs');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -75,19 +76,20 @@ function json(res, status, data, req = null) {
     'X-Robots-Tag': 'noindex, nofollow',
   }, req);
 }
-function html(res, status, body, req = null) {
+function html(res, status, body, req = null, extraHeaders = {}) {
   const cache = status === 200
-    ? 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400'
+    ? 'private, no-cache, must-revalidate'
     : 'no-store';
-  const extra = status >= 400 ? { 'X-Robots-Tag': 'noindex, nofollow' } : {};
+  const extra = { ...(status >= 400 ? { 'X-Robots-Tag': 'noindex, nofollow' } : {}), ...extraHeaders };
   if (status === 200) {
     const etag = '"html-' + crypto.createHash('sha1').update(String(body)).digest('hex').slice(0, 12) + '"';
     extra.ETag = etag;
-    if (req && req.headers['if-none-match'] === etag) return send(res, 304, '', { ETag: etag, 'Cache-Control': cache }, req);
+    if (req && req.headers['if-none-match'] === etag) return send(res, 304, '', { ETag: etag, 'Cache-Control': cache, Vary: 'Accept-Language, Cookie' }, req);
   }
   send(res, status, body, {
     'Content-Type': MIME['.html'],
     'Cache-Control': cache,
+    Vary: 'Accept-Language, Cookie',
     'X-Frame-Options': 'SAMEORIGIN',
     ...extra,
   }, req);
@@ -410,9 +412,24 @@ function manifestWeb(req, res) {
 
 // ---------- Pages ----------
 function page(req, res, url) {
-  const c = store.getContent();
+  const det = i18n.detectLang(req, url);
+  // Si ?lang=fr|ru est passé : pose le cookie 1 an et redirige proprement sans polluer l'URL.
+  if (det.fromQuery) {
+    const cleanUrl = new URL(url.toString());
+    cleanUrl.searchParams.delete('lang');
+    const target = cleanUrl.pathname + (cleanUrl.search || '');
+    const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+    return send(res, 302, '', {
+      Location: target || '/',
+      'Set-Cookie': `${i18n.LANG_COOKIE}=${det.lang}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`,
+      'Cache-Control': 'no-store',
+    }, req);
+  }
+  const lang = det.lang;
+  const ctx = { url, lang, explicitLang: det.explicit };
+  const c = i18n.localizeContent(store.getContent(), lang);
   const decoded = safeDecode(url.pathname);
-  if (decoded === null) return html(res, 400, views.render('notfound', c, { url }), req);
+  if (decoded === null) return html(res, 400, views.render('notfound', c, ctx), req);
   // Redirection 301 canonique : retire le slash final (/menu/ -> /menu) et normalise en minuscules.
   const normalized = (decoded.length > 1 ? decoded.replace(/\/+$/, '') : decoded).toLowerCase();
   if (decoded !== normalized && decoded !== '/') {
@@ -424,22 +441,22 @@ function page(req, res, url) {
     '/contact': 'contact', '/galerie': 'gallery',
     '/mentions-legales': 'mentions', '/confidentialite': 'privacy', '/cgv': 'cgv',
   };
-  if (routes[p]) return html(res, 200, views.render(routes[p], c, { url }), req);
+  if (routes[p]) return html(res, 200, views.render(routes[p], c, ctx), req);
   // 4 pages piliers SEO locales Chartres
   const hubSlug = p.slice(1);
-  if (HUBS[hubSlug]) return html(res, 200, views.render('hub', c, { url, slug: hubSlug }), req);
+  if (HUBS[hubSlug]) return html(res, 200, views.render('hub', c, { ...ctx, slug: hubSlug }), req);
   // 10 fiches dédiées aux gâteaux sur commande (/gateaux/:slug)
   const cakeMatch = /^\/gateaux\/([\w-]+)$/.exec(p);
   if (cakeMatch) {
     const cakeItem = (c.cakes?.items || []).find((x) => x.id === cakeMatch[1]);
-    if (cakeItem) return html(res, 200, views.render('cake', c, { url, cake: cakeItem }), req);
+    if (cakeItem) return html(res, 200, views.render('cake', c, { ...ctx, cake: cakeItem }), req);
   }
   const prod = /^\/produit\/([\w-]+)$/.exec(p);
   if (prod) {
     const item = c.products.find((x) => x.id === prod[1] && x.visible !== false);
-    if (item) return html(res, 200, views.render('product', c, { url, product: item }), req);
+    if (item) return html(res, 200, views.render('product', c, { ...ctx, product: item }), req);
   }
-  return html(res, 404, views.render('notfound', c, { url }), req);
+  return html(res, 404, views.render('notfound', c, ctx), req);
 }
 
 const handler = async (req, res) => {
