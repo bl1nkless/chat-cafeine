@@ -111,7 +111,7 @@
       card('SEO', seo, 'home'),
     ],
     about: () => [
-      card('Первый экран', [T('label', 'Метка'), A('title', 'Заголовок', '', 2), A('text', 'Текст'), T('heroButton', 'Кнопка'), IMG('heroImage', 'Фото')], 'about'),
+      card('Первый экран', [T('label', 'Метка'), A('title', 'Заголовок', '', 2), A('text', 'Текст'), T('heroButton', 'Кнопка «Меню»'), IMG('heroImage', 'Фото')], 'about'),
       card('Почему Chat Caféiné', [T('whyTitle', 'Заголовок'), A('whyText', 'Текст', 'Пустая строка между абзацами = новый абзац', 7)], 'about'),
       card('Талисман', [A('mascotTitle', 'Заголовок', '', 2), A('mascotText', 'Текст', '', 4), IMG('mascotImage', 'Картинка (компьютер)'), IMG('mascotImageMobile', 'Картинка (телефон)')], 'about'),
       card('Место', [T('placeTitle', 'Заголовок'), A('placeText', 'Текст', '**слово** — жирным. Пустая строка = новый абзац', 8), A('placeNote', 'Плашка внизу', '', 2), IMG('placeImage', 'Фото (компьютер)'), IMG('placeImageMobile', 'Фото (телефон)')], 'about'),

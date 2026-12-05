@@ -3,6 +3,7 @@
   .page-about .hero .t-h1 { font-size: clamp(27px, 7.6vw, 35px); line-height: 1.08; }
   .page-about .hero .t-lead { margin-top: 12px; }
   .page-about .hero .btn-row { margin-top: 16px; }
+  .page-about .hero__info { margin-top: 14px; gap: 4px 14px; }
 }
 .mascot { display: grid; grid-template-columns: 42% 1fr; align-items: center; gap: 14px; margin: 26px var(--pad) 0; padding: 20px 18px; border-radius: var(--radius); background: var(--bg-alt); }
 .mascot__text .t-body { margin-top: 10px; font-size: var(--fs-sm); }
@@ -36,4 +37,21 @@
   .values li { padding-top: 22u; gap: 8u; }
   .values__ill { width: 112u; height: 112u; margin: 0 0 6u -8u; }
   .values__img { width: 64u; height: 64u; margin-bottom: 12u; }
+}
+
+/* Invitation finale : sobre, sans boîte, dans la continuité éditoriale */
+.about-close {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 18px 32px; padding-top: 28px; border-top: 1px solid var(--line);
+}
+.about-close__copy { max-width: 520px; }
+.about-close__copy .t-h2 { font-size: clamp(22px, 5vw, 30px); }
+.about-close__copy .t-body { margin-top: 6px; color: var(--muted); }
+.about-close__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+@media (min-width: 960px) {
+  .about-close { padding-top: 40u; gap: 24u 48u; }
+  .about-close__copy { max-width: 540u; }
+  .about-close__copy .t-h2 { font-size: 32u; }
+  .about-close__copy .t-body { margin-top: 8u; }
+  .about-close__actions { gap: 12u 18u; }
 }
