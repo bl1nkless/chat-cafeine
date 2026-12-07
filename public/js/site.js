@@ -21,10 +21,17 @@
   setVw();
   addEventListener('resize', setVw, { passive: true });
 
-  // En-tête collant : ombre légère dès qu'on a défilé.
+  // En-tête : ombre légère dès qu'on a défilé (sans lecture de layout synchrone pendant le scroll).
+  let hdrStuck = null;
   const onScroll = () => {
     const hdr = document.querySelector('[data-hdr]');
-    if (hdr) hdr.classList.toggle('is-stuck', hdr.getBoundingClientRect().top <= 0 && scrollY > 4);
+    if (!hdr) return;
+    const threshold = window.innerWidth < 960 ? 4 : 34;
+    const stuck = window.scrollY > threshold;
+    if (stuck !== hdrStuck) {
+      hdrStuck = stuck;
+      hdr.classList.toggle('is-stuck', stuck);
+    }
   };
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
@@ -429,7 +436,7 @@
   }
 
   // ---------- Initialisation / ré-initialisation des blocs dynamiques ----------
-  let menuIo = null;
+  let menuCleanup = null;
   function bindDynamicUi(isInitial = false) {
     const tr = T();
     $$('[data-stepper-val]').forEach((o) => setStep(o, 1));
@@ -596,36 +603,78 @@
       });
     }
 
-    // Menu : rubrique visible marquée dans la barre
-    if (menuIo) { menuIo.disconnect(); menuIo = null; }
+    // Menu : rubrique visible marquée dans la barre (sans scroll horizontal concurrent pendant le défilement tactile)
+    if (menuCleanup) { menuCleanup(); menuCleanup = null; }
     const catLinks = $$('[data-cats] a');
-    if (catLinks.length && 'IntersectionObserver' in window) {
+    const catSections = $$('[data-cat-section]');
+    if (catLinks.length && catSections.length) {
       let lockUntil = 0;
-      const mark = (id) => {
-        catLinks.forEach((a) => a.classList.toggle('is-active', a.hash === '#' + id));
+      let activeId = '';
+      let centerTimer = null;
+      let rafPending = false;
+
+      const centerPill = (id, instant = false) => {
         const on = catLinks.find((a) => a.hash === '#' + id);
         const wrap = on && on.parentElement;
-        if (on && wrap && wrap.scrollWidth > wrap.clientWidth + 2) {
-          const targetLeft = on.offsetLeft - (wrap.clientWidth - on.offsetWidth) / 2;
-          wrap.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+        if (!on || !wrap || wrap.scrollWidth <= wrap.clientWidth + 2) return;
+        const left = on.offsetLeft;
+        const right = left + on.offsetWidth;
+        const viewL = wrap.scrollLeft;
+        const viewR = viewL + wrap.clientWidth;
+        if (left >= viewL + 12 && right <= viewR - 12) return;
+        const targetLeft = Math.max(0, left - (wrap.clientWidth - on.offsetWidth) / 2);
+        wrap.scrollTo({ left: targetLeft, behavior: instant ? 'auto' : 'smooth' });
+      };
+
+      const mark = (id, fromClick = false) => {
+        if (!id || id === activeId) return;
+        activeId = id;
+        catLinks.forEach((a) => a.classList.toggle('is-active', a.hash === '#' + id));
+        clearTimeout(centerTimer);
+        if (fromClick) {
+          centerPill(id, false);
+        } else {
+          centerTimer = setTimeout(() => centerPill(id, false), 160);
         }
       };
+
+      const syncActiveCat = () => {
+        rafPending = false;
+        if (performance.now() < lockUntil) return;
+        const offset = (window.innerWidth < 960 ? 140 : 170);
+        let cur = catSections[0].id;
+        for (const sec of catSections) {
+          if (sec.getBoundingClientRect().top <= offset) cur = sec.id;
+          else break;
+        }
+        mark(cur, false);
+      };
+
+      const onMenuScroll = () => {
+        if (rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(syncActiveCat);
+      };
+
       catLinks.forEach((a) => a.addEventListener('click', () => {
         const id = a.hash.slice(1);
         if (!id) return;
         lockUntil = performance.now() + 750;
-        mark(id);
+        mark(id, true);
       }));
-      menuIo = new IntersectionObserver((ents) => {
-        if (performance.now() < lockUntil) return;
-        ents.forEach((en) => { if (en.isIntersecting) mark(en.target.id); });
-      }, { rootMargin: '-35% 0px -60% 0px' });
-      $$('[data-cat-section]').forEach((sec) => menuIo.observe(sec));
+
+      window.addEventListener('scroll', onMenuScroll, { passive: true });
+      menuCleanup = () => {
+        window.removeEventListener('scroll', onMenuScroll);
+        clearTimeout(centerTimer);
+      };
+      syncActiveCat();
+
       if (isInitial) {
         const catParam = new URLSearchParams(location.search).get('cat');
         if (catParam) {
           const target = document.getElementById(catParam);
-          if (target) { lockUntil = performance.now() + 900; mark(catParam); target.scrollIntoView({ behavior: 'smooth' }); }
+          if (target) { lockUntil = performance.now() + 900; mark(catParam, true); target.scrollIntoView({ behavior: 'smooth' }); }
         }
       }
     }

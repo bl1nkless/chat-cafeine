@@ -231,15 +231,49 @@
   // =========================================================
   // SCAN DES BLOCS ET ARCHES DE LA PAGE (coordonnées document)
   // =========================================================
+  function getSafeBounds() {
+    const vh = window.innerHeight || 680;
+    if (isMobile()) {
+      const hasCats = !!document.querySelector('[data-cats]');
+      const navH = 60 + (hasCats ? 54 : 0);
+      const hasCart = document.body.classList.contains('has-cart');
+      const top = navH + 54;
+      const bot = Math.max(top + 80, vh - (hasCart ? 88 : 16));
+      return { top, bot };
+    }
+    return { top: 195, bot: Math.max(280, vh - 36) };
+  }
+
+  function makeFallbackLedge() {
+    const sy = window.scrollY;
+    const vw = document.documentElement.clientWidth || window.innerWidth || 375;
+    const edge = isMobile() ? 36 : 96;
+    const { top, bot } = getSafeBounds();
+    const y = sy + clamp(rand(top + 30, bot - 14), top + 20, bot);
+    const minX = edge;
+    const maxX = Math.max(edge + 60, vw - edge);
+    return {
+      kind: 'ledge',
+      left: minX,
+      right: maxX,
+      minX,
+      maxX,
+      top: y,
+      getY() { return y; },
+      getSlope() { return 0; },
+    };
+  }
+
   function scanPlatforms() {
     const sx = window.scrollX;
     const sy = window.scrollY;
     const mob = isMobile();
-    const edge = mob ? 36 : 96;
-    const minTop = mob ? 190 : 215;
-    const minW = mob ? 84 : 96;
-    const headH = mob ? 64 : 88;
-    const maxDocX = Math.max(edge + 44, document.documentElement.clientWidth - edge);
+    const vw = document.documentElement.clientWidth || window.innerWidth || 375;
+    const edge = mob ? 32 : 96;
+    const minTop = mob ? 116 : 210;
+    const minW = mob ? 76 : 96;
+    const headH = mob ? 56 : 88;
+    const maxDocX = Math.max(edge + 44, vw - edge);
     const list = [];
 
     // Évite de recouvrir les titres, sous-titres, fils d'Ariane et étiquettes de gâteaux.
@@ -247,25 +281,40 @@
     document.querySelectorAll('main h1, main .sh, main .crumbs, main .cake__label').forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width < 10 || r.height < 10) return;
-      avoidBoxes.push({ left: r.left + sx - 12, right: r.right + sx + 12, top: r.top + sy, bottom: r.bottom + sy });
+      avoidBoxes.push({ left: r.left + sx - 10, right: r.right + sx + 10, top: r.top + sy, bottom: r.bottom + sy });
     });
     const overlapsText = (x1, x2, topY) => avoidBoxes.some(
       (b) => x2 > b.left && x1 < b.right && b.bottom > topY - headH && b.top < topY + 6
     );
 
-    // Arches & photos dégagées (sans les vignettes collées aux titres ou sous l'en-tête collant)
-    document.querySelectorAll('.pc__img, .cake__img, .hcake__img, .hub-cake__img, .gallery li button').forEach((el) => {
+    // Arches & photos dégagées (accueil, menu, gâteaux, fiches produits, galerie)
+    document.querySelectorAll('.pc__img, .mi__img, .cake__img, .hcake__img, .hub-cake__img, .pd__media, .hero__media, .gallery li button').forEach((el) => {
       const r = el.getBoundingClientRect();
-      if (r.width < minW || r.height < 72) return;
+      if (r.width < minW || r.height < 64) return;
+      if (r.right < edge + 16 || r.left > vw - edge - 16) return;
       const left = r.left + sx;
       const right = r.right + sx;
       const top = r.top + sy;
       if (top < minTop) return;
-      const pad = Math.min(mob ? 18 : 30, r.width * 0.22);
+      const pad = Math.min(mob ? 16 : 30, r.width * 0.22);
       const minX = Math.max(left + pad, edge);
       const maxX = Math.min(right - pad, maxDocX);
       if (maxX - minX < 24) return;
       if (overlapsText(minX, maxX, top)) return;
+      const isFlatMedia = el.classList.contains('hero__media') && !el.closest('.hero--arch');
+      if (isFlatMedia) {
+        list.push({
+          kind: 'flat',
+          left,
+          right,
+          minX,
+          maxX,
+          top,
+          getY() { return top + 3; },
+          getSlope() { return 0; },
+        });
+        return;
+      }
       const rx = r.width * 0.5;
       const ry = r.height * 0.42;
       const cx = left + rx;
@@ -288,15 +337,16 @@
       });
     });
 
-    // Surfaces planes sûres (jamais sur les boutons CTA pour ne pas gêner les clics)
-    document.querySelectorAll('.panel, .menu-custom, .menu-allergens, .custom-cta, .split__media, .mascot, .layers, .map, .quickbar, .ftr').forEach((el) => {
+    // Surfaces planes sûres partout sur le site (lignes de menu, encadrés, sections, FAQ, pied de page)
+    document.querySelectorAll('.mi, .panel, .menu-custom, .menu-allergens, .custom-cta, .split__media, .mascot, .layers, .map, .values li, .faq__item, .facts, .about-close, .ftr').forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width < 120 || r.height < 32) return;
+      if (r.right < edge + 20 || r.left > vw - edge - 20) return;
       const left = r.left + sx;
       const right = r.right + sx;
       const top = r.top + sy;
       if (top < minTop) return;
-      const pad = Math.min(mob ? 24 : 40, r.width * 0.18);
+      const pad = Math.min(mob ? 20 : 40, r.width * 0.16);
       const minX = Math.max(left + pad, edge);
       const maxX = Math.min(right - pad, maxDocX);
       if (maxX - minX < 36) return;
@@ -308,7 +358,7 @@
         minX,
         maxX,
         top,
-        getY() { return top + 3; },
+        getY() { return top + 2; },
         getSlope() { return 0; },
       });
     });
@@ -318,10 +368,8 @@
 
   function getVisiblePlatforms() {
     const sy = window.scrollY;
-    const vh = window.innerHeight;
-    const topLim = isMobile() ? 180 : 210;
-    const botLim = isMobile() ? 92 : 36;
-    return platforms.filter((p) => p.top >= sy + topLim && p.top <= sy + vh - botLim);
+    const { top, bot } = getSafeBounds();
+    return platforms.filter((p) => p.top >= sy + top && p.top <= sy + bot);
   }
 
   function setMode(mode, duration = 3.5) {
@@ -363,17 +411,31 @@
   }
 
   function jumpToNeighbor() {
-    if (!platforms.length) scanPlatforms();
+    scanPlatforms();
     const visible = getVisiblePlatforms();
-    if (!visible.length) return false;
-    const others = visible.filter((p) => p !== state.plat);
-    const pool = others.length ? others : visible;
-    const sorted = [...pool].sort((a, b) => {
-      const da = Math.hypot((a.minX + a.maxX) * 0.5 - state.x, (a.top - state.y) * 1.25);
-      const db = Math.hypot((b.minX + b.maxX) * 0.5 - state.x, (b.top - state.y) * 1.25);
-      return da - db;
-    });
-    const chosen = pick(sorted.slice(0, Math.min(4, sorted.length)));
+    const mob = isMobile();
+    if (!visible.length) {
+      if (!mob) return false;
+      const ledge = makeFallbackLedge();
+      const destX = clamp(rand(ledge.minX, ledge.maxX), ledge.minX, ledge.maxX);
+      prepareJump(ledge, destX, destY(ledge, destX));
+      return true;
+    }
+    const others = visible.filter((p) => p !== state.plat && Math.abs(p.top - state.y) > 28);
+    const pool = others.length ? others : visible.filter((p) => p !== state.plat);
+    const finalPool = pool.length ? pool : visible;
+    let chosen;
+    if (mob) {
+      // Sur mobile, choisit librement dans toute la hauteur visible pour parcourir tout l'écran
+      chosen = pick(finalPool);
+    } else {
+      const sorted = [...finalPool].sort((a, b) => {
+        const da = Math.hypot((a.minX + a.maxX) * 0.5 - state.x, (a.top - state.y) * 1.25);
+        const db = Math.hypot((b.minX + b.maxX) * 0.5 - state.x, (b.top - state.y) * 1.25);
+        return da - db;
+      });
+      chosen = pick(sorted.slice(0, Math.min(5, sorted.length)));
+    }
     const destX = clamp(rand(chosen.minX, chosen.maxX), chosen.minX, chosen.maxX);
     prepareJump(chosen, destX, destY(chosen, destX));
     return true;
@@ -384,48 +446,51 @@
   }
 
   function decideNext() {
+    const mob = isMobile();
     if (!state.plat) {
-      if (!jumpToNeighbor()) setMode('sit', 3.6);
+      if (!jumpToNeighbor()) setMode('sit', mob ? 2.4 : 3.6);
       return;
     }
 
     // Après s'être étiré, petite pause tranquille avant de repartir
     if (state.mode === 'stretch') {
-      setMode(Math.random() < 0.5 ? 'loaf' : 'sit', rand(4.2, 6.8));
+      setMode(Math.random() < 0.5 ? 'loaf' : 'sit', mob ? rand(2.4, 3.8) : rand(4.2, 6.8));
       return;
     }
 
     const r = Math.random();
     const span = state.plat.maxX - state.plat.minX;
+    const jumpChance = mob ? 0.48 : 0.36;
+    const walkCutoff = mob ? 0.80 : 0.68;
 
-    // 32% : saut tranquille vers une autre carte visible
-    if (r < 0.32) {
+    // Saut tranquille vers une autre carte ou ligne visible
+    if (r < jumpChance) {
       if (jumpToNeighbor()) return;
     }
 
-    // 30% : marche posée sur la plateforme actuelle
-    if (r < 0.62 && span > 36) {
+    // Marche posée sur la plateforme actuelle
+    if (r < walkCutoff && span > 36) {
       const mid = (state.plat.minX + state.plat.maxX) * 0.5;
       state.targetX = state.x < mid ? rand(mid + 6, state.plat.maxX) : rand(state.plat.minX, mid - 6);
       state.dir = state.targetX >= state.x ? 1 : -1;
-      setMode('walk', 5.2);
+      setMode('walk', mob ? 4.4 : 5.2);
       return;
     }
 
-    // 38% : pauses calmes (café, détente, étirement ou sieste)
+    // Pauses calmes (café, détente, étirement ou sieste)
     const roll = Math.random();
     if (roll < 0.32) {
       if (Math.random() < 0.38) say(pick(QUOTES.idle), 2700);
-      setMode('sit', rand(3.6, 5.8));
+      setMode('sit', mob ? rand(2.2, 3.8) : rand(3.6, 5.8));
     } else if (roll < 0.62) {
       if (Math.random() < 0.45) say(pick(QUOTES.sip), 2600);
-      setMode('sip', rand(3.8, 5.6));
+      setMode('sip', mob ? rand(2.4, 3.8) : rand(3.8, 5.6));
     } else if (roll < 0.80) {
       if (Math.random() < 0.4) say(pick(QUOTES.stretch), 2300);
-      setMode('stretch', 2.2);
+      setMode('stretch', 2.0);
     } else {
       if (Math.random() < 0.4) say(pick(QUOTES.waffle), 2600);
-      setMode('loaf', rand(4.5, 6.8));
+      setMode('loaf', mob ? rand(2.8, 4.2) : rand(4.5, 6.8));
     }
   }
 
@@ -473,23 +538,24 @@
       }
     }
 
-    // Rattrapage si l'utilisateur scrolle loin du chat (ou s'il s'approche de l'en-tête collant)
+    // Rattrapage si l'utilisateur scrolle loin du chat (ou s'il passe sous l'en-tête fixe)
     if (state.mode !== 'jump' && state.mode !== 'wiggle') {
       const sy = window.scrollY;
-      const vh = window.innerHeight;
-      const topLimit = isMobile() ? 96 : 118;
-      if (state.y < sy + topLimit || state.y > sy + vh + 30) {
+      const { top, bot } = getSafeBounds();
+      const mob = isMobile();
+      if (state.y < sy + top - 16 || state.y > sy + bot + 24) {
         state.offscreenTime += dt;
-        if (state.offscreenTime > 0.25) {
+        if (state.offscreenTime > (mob ? 0.18 : 0.25)) {
           state.offscreenTime = 0;
           scanPlatforms();
           const visible = getVisiblePlatforms();
-          if (visible.length) {
-            const chosen = pick(visible);
+          const chosen = visible.length ? pick(visible) : (mob ? makeFallbackLedge() : null);
+          if (chosen) {
             const dx = clamp(rand(chosen.minX, chosen.maxX), chosen.minX, chosen.maxX);
-            const padX = isMobile() ? 28 : 80;
-            state.x = clamp(dx + rand(-90, 90), padX, Math.max(padX + 20, window.innerWidth - padX));
-            state.y = state.y < sy + 40 ? sy + 60 : sy + vh - 12;
+            const padX = mob ? 28 : 80;
+            const fromTop = state.y < sy + top;
+            state.x = clamp(dx + rand(-80, 80), padX, Math.max(padX + 20, window.innerWidth - padX));
+            state.y = fromTop ? sy + top - 8 : sy + bot + 8;
             prepareJump(chosen, dx, chosen.getY(dx));
             return;
           }
@@ -516,7 +582,7 @@
     if (state.mode === 'walk') {
       const dx = state.targetX - state.x;
       const dist = Math.abs(dx);
-      const maxSpeed = 62;
+      const maxSpeed = isMobile() ? 74 : 62;
       // Ralentit doucement en approchant de la cible
       const desiredSpeed = dist < 42 ? maxSpeed * clamp(dist / 42, 0.18, 1) : maxSpeed;
       state.walkSpeed = damp(state.walkSpeed, desiredSpeed, 10, dt);
@@ -961,14 +1027,19 @@
     }
   }
 
-  function onDblClick(e) {
+  let scrollScanTimer = null;
+  function onScrollEnd() {
+    clearTimeout(scrollScanTimer);
+    scrollScanTimer = setTimeout(scanPlatforms, 200);
+  }
+
+  function callCatTo(clientX, clientY, targetEl) {
     if (!root || isOverlayOpen()) return;
-    // Ne jamais gêner la sélection de texte ni les clics sur les contrôles / formulaires.
-    if (e.target.closest('a, button, input, textarea, select, label, form, p, h1, h2, h3, li, dt, dd, span, strong, .hdr, .cats, .drawer, .mmenu, .sheet, .lightbox')) return;
+    if (targetEl && targetEl.closest('a, button, input, textarea, select, label, form, p, h1, h2, h3, li, dt, dd, span, strong, .hdr, .cats, .drawer, .mmenu, .sheet, .lightbox')) return;
     if (window.getSelection && window.getSelection().toString().trim()) return;
     scanPlatforms();
-    const docX = e.clientX + window.scrollX;
-    const docY = e.clientY + window.scrollY;
+    const docX = clientX + window.scrollX;
+    const docY = clientY + window.scrollY;
     let best = null;
     let bestDist = Infinity;
     platforms.forEach((p) => {
@@ -983,13 +1054,44 @@
     }
   }
 
+  function onDblClick(e) {
+    callCatTo(e.clientX, e.clientY, e.target);
+  }
+
+  // Double-tap tactile sur une zone libre pour appeler le chat sur mobile
+  let lastTapTime = 0;
+  let lastTapX = 0;
+  let lastTapY = 0;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  function onTouchStart(e) {
+    if (e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }
+  function onTouchEnd(e) {
+    if (!isMobile() || e.changedTouches.length !== 1) return;
+    const t = e.changedTouches[0];
+    if (Math.hypot(t.clientX - touchStartX, t.clientY - touchStartY) > 12) return;
+    const now = performance.now();
+    if (now - lastTapTime < 340 && Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY) < 44) {
+      lastTapTime = 0;
+      callCatTo(t.clientX, t.clientY, e.target);
+    } else {
+      lastTapTime = now;
+      lastTapX = t.clientX;
+      lastTapY = t.clientY;
+    }
+  }
+
   function init() {
     if (root) return;
     buildDOM();
     scanPlatforms();
 
     const visible = getVisiblePlatforms();
-    const startPlat = visible.find((p) => p.kind === 'arch') || visible[0] || platforms[0];
+    const arches = visible.filter((p) => p.kind === 'arch');
+    const startPlat = (arches.length ? pick(arches) : null) || (visible.length ? pick(visible) : null) || platforms[0] || (isMobile() ? makeFallbackLedge() : null);
     if (startPlat) {
       state.plat = startPlat;
       state.x = (startPlat.minX + startPlat.maxX) * 0.5;
@@ -998,11 +1100,14 @@
 
     window.addEventListener('load', scanPlatforms, { once: true });
     window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('scroll', onScrollEnd, { passive: true });
     window.addEventListener('dblclick', onDblClick);
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
 
-    introTimer = setTimeout(() => say(pick(QUOTES.idle), 2600), 1100);
-    setMode('sit', 3.2);
+    introTimer = setTimeout(() => say(pick(QUOTES.idle), 2400), 900);
+    setMode('sit', isMobile() ? 1.8 : 3.2);
     lastTime = performance.now();
     rafId = requestAnimationFrame(loop);
   }

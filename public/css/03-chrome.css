@@ -2,17 +2,27 @@
    Cadre commun : bandeau d'annonces, en-tête, pied de page, panier, menu mobile, notifications
    ========================================================= */
 
-/* ---------- Bandeau d'annonces ---------- */
-.topbar { background: var(--footer); color: var(--on-dark); }
+/* ---------- Bandeau d'annonces (ordinateur uniquement — évite tout saut d'en-tête sur mobile) ---------- */
+.topbar { display: none; background: var(--footer); color: var(--on-dark); }
 .topbar__in { display: flex; align-items: center; justify-content: center; gap: 22px; height: var(--topbar-h); padding: 0 var(--pad); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; }
 .topbar__msg { overflow: hidden; text-overflow: ellipsis; opacity: .9; }
 .topbar .status.is-open { color: #a9d38e; }
 .topbar .status.is-closed { color: #f0b48f; }
-@media (max-width: 479.98px) { .topbar__msg { display: none; } }
 
-/* ---------- En-tête (collant) ---------- */
-.hdr { position: sticky; top: 0; z-index: 50; background: var(--bg); transition: box-shadow .25s; }
+/* ---------- En-tête (fixe sans tremblement sur mobile, collant sur ordinateur) ---------- */
+.hdr {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+  background: var(--bg);
+  transform: translate3d(0, 0, 0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transition: box-shadow .25s;
+}
 .hdr.is-stuck { box-shadow: 0 1px 0 var(--line); }
+@media (max-width: 959.98px) {
+  body { padding-top: var(--hdr-h); }
+  body.page-menu { padding-top: calc(var(--hdr-h) + 54px); }
+}
 .hdr__in { display: flex; align-items: center; gap: 10px; height: var(--hdr-h); padding: 0 calc(var(--pad) - 6px) 0 var(--pad); }
 .hdr__logo { flex: none; display: flex; align-items: center; height: 100%; }
 .hdr__logo img { height: calc(var(--hdr-h) - 12px); width: auto; aspect-ratio: 207 / 123; }
@@ -220,7 +230,9 @@ body.has-cart .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
    Ordinateur
    ========================================================= */
 @media (min-width: 960px) {
+  .topbar { display: block; }
   .topbar__in { gap: 32u; }
+  .hdr { position: sticky; left: auto; right: auto; transform: none; }
   .hdr__in { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 32u; padding: 0 var(--pad); }
   .hdr__logo { justify-self: start; }
   .hdr__logo img { height: calc(var(--hdr-h) - 16u); }
